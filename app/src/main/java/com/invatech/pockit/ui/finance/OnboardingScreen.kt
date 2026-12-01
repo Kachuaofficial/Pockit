@@ -76,7 +76,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         controller?.isAppearanceLightNavigationBars = true
         onDispose { controller?.isAppearanceLightStatusBars = statusWasLight; controller?.isAppearanceLightNavigationBars = navWasLight }
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFFFFFBF6))) {
+    Box(Modifier.fillMaxSize().background(Color.Transparent)) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .075f), Color.Transparent), Offset(size.width * .9f, size.height * .25f), size.width * .9f), radius = size.width * .9f, center = Offset(size.width * .9f, size.height * .25f))
             drawLine(Color(0xFFF1DDE5), Offset(size.width * .12f, 0f), Offset(size.width * .12f, size.height), 1f)

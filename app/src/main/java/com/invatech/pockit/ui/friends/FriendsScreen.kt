@@ -73,9 +73,11 @@ import com.invatech.pockit.ui.theme.Mint
 import kotlinx.coroutines.CancellationException
 
 @Composable
-fun FriendsScreen(modifier: Modifier = Modifier) {
+fun FriendsScreen(
+    modifier: Modifier = Modifier,
+    friendsVm: FriendsViewModel = viewModel()
+) {
     val financeVm: com.invatech.pockit.ui.finance.FinanceViewModel = viewModel()
-    val friendsVm: FriendsViewModel = viewModel()
     val personalRecords by financeVm.ledger.collectAsState()
     val connectedFriends by friendsVm.friendsWithBalances.collectAsState()
     val personalGroups = remember(personalRecords) { personalRecords.groupBy { it.name } }
@@ -119,6 +121,7 @@ fun FriendsScreen(modifier: Modifier = Modifier) {
                         showConnectedExpense = true
                     },
                     onSettleUp = { friendsVm.settleBalance(detail.friend.id) },
+                    onSendReminder = { tone -> friendsVm.sendPaymentReminder(detail.friend.id, detail.netBalance, tone) },
                     onConfirmTransaction = friendsVm::confirmTransaction,
                     onRejectTransaction = friendsVm::rejectTransaction,
                     onDeleteTransaction = friendsVm::deleteTransaction,
@@ -471,6 +474,9 @@ fun ConnectedFriendsContent(
                     },
                     onSettleUp = {
                         viewModel.settleBalance(detailFriend.friend.id)
+                    },
+                    onSendReminder = { tone ->
+                        viewModel.sendPaymentReminder(detailFriend.friend.id, detailFriend.netBalance, tone)
                     },
                     onConfirmTransaction = { txId ->
                         viewModel.confirmTransaction(txId)

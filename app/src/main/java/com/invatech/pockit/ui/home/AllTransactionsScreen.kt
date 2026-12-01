@@ -90,6 +90,8 @@ import com.invatech.pockit.ui.home.components.AddWalletTransactionSheet
 import com.invatech.pockit.ui.home.components.ExpressiveWalletTransactionCard
 import com.invatech.pockit.ui.home.model.Category
 import com.invatech.pockit.ui.home.model.WalletTransactionType
+import com.invatech.pockit.ui.theme.ChristmasCardDecor
+import com.invatech.pockit.ui.theme.LocalFestivalTheme
 import kotlinx.coroutines.CancellationException
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -262,6 +264,7 @@ private fun TransactionsHeader(onBack: () -> Unit) {
                     .width(148.dp)
                     .height(124.dp)
             )
+            ChristmasCardDecor()
         }
     }
 }
@@ -310,7 +313,7 @@ private fun MonthlyTransactionSummary(
                 }
             }
             Column(
-                Modifier.fillMaxWidth().padding(18.dp),
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = if (LocalFestivalTheme.current.isChristmas) 30.dp else 18.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -364,6 +367,7 @@ private fun MonthlyTransactionSummary(
                     }
                 }
             }
+            ChristmasCardDecor()
         }
     }
 }

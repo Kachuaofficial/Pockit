@@ -22,9 +22,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.invatech.pockit.ui.theme.ChristmasCardDecor
+import com.invatech.pockit.ui.theme.LocalFestivalTheme
 
 @Composable
 fun PageHeading(title: String, subtitle: String = "", onBack: (() -> Unit)? = null) {
+    val festival = LocalFestivalTheme.current
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -36,7 +39,12 @@ fun PageHeading(title: String, subtitle: String = "", onBack: (() -> Unit)? = nu
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.headlineMedium)
+                if (festival.isChristmas) {
+                    Text("  ❄", color = festival.palette.secondary, style = MaterialTheme.typography.titleLarge)
+                }
+            }
             if (subtitle.isNotBlank()) Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -60,8 +68,9 @@ fun FinanceCard(
             spring(dampingRatio = .76f, stiffness = 240f)
         ) else reveal.snapTo(1f)
     }
-    Card(
-        modifier
+    Box(modifier.fillMaxWidth()) {
+      Card(
+        Modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = if (motion) spring(dampingRatio = 1f, stiffness = 500f) else snap())
             .graphicsLayer {
@@ -73,12 +82,14 @@ fun FinanceCard(
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = color, contentColor = MaterialTheme.colorScheme.onSurface)
-    ) {
+      ) {
         Column(
-            Modifier.padding(20.dp),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = if (LocalFestivalTheme.current.isChristmas) 29.dp else 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
+      }
+      ChristmasCardDecor()
     }
 }
 

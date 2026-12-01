@@ -17,6 +17,7 @@ import com.invatech.pockit.data.local.dao.NotificationDao
 import com.invatech.pockit.data.local.dao.SpaceDao
 import com.invatech.pockit.data.local.dao.SubscriptionDao
 import com.invatech.pockit.data.local.dao.WalletDao
+import com.invatech.pockit.data.local.dao.LoanDao
 import com.invatech.pockit.data.local.entity.CategoryBudgetEntity
 import com.invatech.pockit.data.local.entity.FriendEntity
 import com.invatech.pockit.data.local.entity.FriendTransactionEntity
@@ -25,6 +26,8 @@ import com.invatech.pockit.data.local.entity.SpaceEntity
 import com.invatech.pockit.data.local.entity.SpaceExpenseEntity
 import com.invatech.pockit.data.local.entity.SubscriptionEntity
 import com.invatech.pockit.data.local.entity.WalletTransactionEntity
+import com.invatech.pockit.data.local.entity.LoanEntity
+import com.invatech.pockit.data.local.entity.LoanPaymentEntity
 
 @Database(
     entities = [
@@ -36,9 +39,11 @@ import com.invatech.pockit.data.local.entity.WalletTransactionEntity
         NotificationEntity::class,
         SubscriptionEntity::class,
         CategoryBudgetEntity::class,
-        com.invatech.pockit.data.local.entity.PendingWalletEntry::class
+        com.invatech.pockit.data.local.entity.PendingWalletEntry::class,
+        LoanEntity::class,
+        LoanPaymentEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -51,6 +56,7 @@ abstract class PockitDatabase : RoomDatabase() {
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun budgetDao(): BudgetDao
     abstract fun pendingWalletDao(): com.invatech.pockit.data.local.dao.PendingWalletDao
+    abstract fun loanDao(): LoanDao
 
     companion object {
         private val instances = mutableMapOf<String, PockitDatabase>()
@@ -73,7 +79,7 @@ abstract class PockitDatabase : RoomDatabase() {
                     PockitDatabase::class.java,
                     name
                 )
-                    .addMigrations(PockitMigrations.FROM_1_TO_2, PockitMigrations.FROM_2_TO_3, PockitMigrations.FROM_3_TO_4)
+                    .addMigrations(PockitMigrations.FROM_1_TO_2, PockitMigrations.FROM_2_TO_3, PockitMigrations.FROM_3_TO_4, PockitMigrations.FROM_4_TO_5)
                     .build()
                 instances[name] = instance
                 instance

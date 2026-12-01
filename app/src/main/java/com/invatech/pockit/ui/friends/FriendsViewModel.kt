@@ -8,6 +8,8 @@ package com.invatech.pockit.ui.friends
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.invatech.pockit.data.repository.FriendRepository
+import com.invatech.pockit.data.repository.GamificationRepository
+import com.invatech.pockit.data.gamification.ReminderTone
 import com.invatech.pockit.ui.friends.model.ExpenseDirection
 import com.invatech.pockit.ui.friends.model.Friend
 import com.invatech.pockit.ui.friends.model.FriendConnectionPayload
@@ -28,7 +30,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 class FriendsViewModel(
-    private val repository: FriendRepository = FriendRepository()
+    private val repository: FriendRepository = FriendRepository(),
+    private val gamificationRepository: GamificationRepository = GamificationRepository()
 ) : ViewModel() {
 
     val myQrPayload: String
@@ -319,6 +322,28 @@ class FriendsViewModel(
         viewModelScope.launch {
             repository.deleteExpense(transactionId)
             _localTransactions.value = _localTransactions.value.filterNot { it.id == transactionId }
+        }
+    }
+
+    fun sendPaymentReminder(friendId: String, amount: Double, tone: ReminderTone) {
+        if (amount <= 0.0) return
+        viewModelScope.launch {
+            runCatching {
+                gamificationRepository.sendPaymentReminder(
+                    friendId = friendId,
+                    amountPaise = com.invatech.pockit.domain.Money.legacyPaise(amount),
+                    tone = tone
+                )
+            }.onSuccess {
+                _toastEvent.emit("Reminder sent · 100 Pockit Coins used")
+            }.onFailure { error ->
+                val raw = error.message.orEmpty()
+                _toastEvent.emit(when {
+                    raw.contains("need 100", true) -> "You need 100 coins. Earn them from the Pockit Store."
+                    raw.contains("6 hours", true) -> "You can remind this friend again after 6 hours."
+                    else -> raw.ifBlank { "Reminder could not be sent." }
+                })
+            }
         }
     }
 }

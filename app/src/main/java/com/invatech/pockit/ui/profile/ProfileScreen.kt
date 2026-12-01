@@ -55,6 +55,7 @@ fun ProfileScreen(
     var legal by remember { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(PockitEngagementNotificationManager.isSmartRemindersEnabled(context)) }
     var frequency by remember { mutableIntStateOf(PockitEngagementNotificationManager.frequency(context)) }
+    val activeFestival = LocalFestivalTheme.current
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -110,6 +111,21 @@ fun ProfileScreen(
             }
         } }
         item { ProfileSection("Preferences") {
+            ProfileToggle(
+                "Christmas mode",
+                if (activeFestival.isChristmas) {
+                    "On manually · snow, lights and festive layouts are active."
+                } else {
+                    "Off · use this switch or pull the Home rope to turn it on."
+                },
+                activeFestival.isChristmas
+            ) { enabled ->
+                FestivalThemeSettings.setSelection(
+                    context,
+                    if (enabled) FestivalThemeSelection.CHRISTMAS else FestivalThemeSelection.CLASSIC
+                )
+            }
+            HorizontalDivider()
             ProfileToggle("Animations", "Turn off visual motion for a quieter experience and less device work.", motion) { MotionSettings.setEnabled(context, it) }
             HorizontalDivider()
             ProfileToggle("Useful reminders", "Quiet hours: 10 pm–8:30 am.", reminders) {

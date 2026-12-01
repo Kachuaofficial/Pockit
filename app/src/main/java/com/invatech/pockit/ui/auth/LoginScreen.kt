@@ -142,12 +142,12 @@ internal fun LoginContent(
     val appIcon = remember(context) {
         runCatching { ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(120, 120)?.asImageBitmap() }.getOrNull()
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(WarmCream).safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Transparent).safeDrawingPadding()) {
         val compact = maxHeight < 700.dp
         Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = if (compact) 16.dp else 28.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (appIcon != null) Image(appIcon, null, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                else Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(32.dp), tint = com.invatech.pockit.ui.theme.PockitOrange)
+                else Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
                 Text("Pockit", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, color = com.invatech.pockit.ui.theme.PockitText)
             }
             Spacer(Modifier.height(if (compact) 24.dp else 40.dp))
@@ -171,7 +171,7 @@ internal fun LoginContent(
             Button(onClick = onSignIn, enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.invatech.pockit.ui.theme.PockitOrange, contentColor = WarmCream,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
                     disabledContainerColor = PockitCharcoal.copy(alpha = .8f), disabledContentColor = com.invatech.pockit.ui.theme.PockitMutedText),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = com.invatech.pockit.ui.theme.PockitMutedText, strokeWidth = 2.dp)

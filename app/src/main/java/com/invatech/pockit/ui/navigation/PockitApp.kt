@@ -41,6 +41,7 @@ import com.invatech.pockit.ui.finance.OnboardingScreen
 import com.invatech.pockit.ui.finance.PlannerScreen
 import com.invatech.pockit.ui.finance.UpiReviewScreen
 import com.invatech.pockit.ui.friends.FriendsScreen
+import com.invatech.pockit.ui.friends.FriendsViewModel
 import com.invatech.pockit.ui.home.AllTransactionsScreen
 import com.invatech.pockit.ui.home.HomeScreen
 import com.invatech.pockit.ui.home.HomeViewModel
@@ -51,6 +52,11 @@ import com.invatech.pockit.ui.space.SpaceScreen
 import com.invatech.pockit.ui.space.SpaceViewModel
 import com.invatech.pockit.ui.space.addexpense.AddExpenseScreen
 import com.invatech.pockit.ui.space.detail.SpaceDetailScreen
+import com.invatech.pockit.ui.debt.DebtViewModel
+import com.invatech.pockit.ui.debt.DebtDashboardScreen
+import com.invatech.pockit.ui.debt.AddLoanScreen
+import com.invatech.pockit.ui.debt.LoanDetailScreen
+import com.invatech.pockit.ui.debt.EmiCalendarScreen
 
 /**
  * Builds the authenticated navigation graph and shared state owners. External route/quick-add
@@ -108,8 +114,37 @@ fun PockitApp(
     }
     val homeViewModel: HomeViewModel = viewModel(key = "home_$uid")
     val spaceViewModel: SpaceViewModel = viewModel(key = "space_$uid")
+    val friendsViewModel: FriendsViewModel = viewModel(key = "friends_$uid")
     val notificationViewModel: NotificationViewModel = viewModel(key = "notifications_$uid")
+    val debtViewModel: DebtViewModel = viewModel(key = "debt_$uid")
     val unreadNotificationCount by notificationViewModel.unreadCount.collectAsState()
+    val spaces by spaceViewModel.spaces.collectAsState()
+    val friends by friendsViewModel.friendsWithBalances.collectAsState()
+    val pendingSettlements = remember(spaces, friends) {
+        spaces.sumOf { space ->
+            space.expenses.count { it.isSettlement && !it.isConfirmed }
+        } + friends.sumOf { it.pendingSettlements.size }
+    }
+    val smartSettlements = remember(spaces, friends, uid) {
+        com.invatech.pockit.ui.space.util.CrossSpaceSettlementCalculator.calculate(uid, friends, spaces)
+    }
+    val socialNetPaise = remember(spaces, friends, uid) {
+        val friendNet = friends.sumOf { com.invatech.pockit.domain.Money.legacyPaise(it.netBalance) }
+        val spaceNet = spaces.sumOf { space ->
+            com.invatech.pockit.domain.Money.legacyPaise(
+                com.invatech.pockit.ui.space.util.BalanceCalculator.netBalances(space)[uid] ?: 0.0
+            )
+        }
+        friendNet + spaceNet
+    }
+    val socialPayablesPaise = remember(spaces, friends, uid) {
+        val friendDue = friends.filter { it.netBalance < 0 }.sumOf { com.invatech.pockit.domain.Money.legacyPaise(-it.netBalance) }
+        val spaceDue = spaces.sumOf { space ->
+            val net = com.invatech.pockit.ui.space.util.BalanceCalculator.netBalances(space)[uid] ?: 0.0
+            if (net < 0) com.invatech.pockit.domain.Money.legacyPaise(-net) else 0L
+        }
+        friendDue + spaceDue
+    }
 
     // Handle deep link or notification intent route
     LaunchedEffect(initialRoute) {
@@ -117,6 +152,7 @@ fun PockitApp(
             val safeRoute = when {
                 initialRoute in setOf(
                     "home",
+                    "groups",
                     "friends",
                     "space",
                     "profile",
@@ -128,7 +164,11 @@ fun PockitApp(
                     "budgets",
                     "upi_review",
                     "goals",
-                    "planner"
+                    "planner",
+                    "money_tools",
+                    "wealth",
+                    "debt",
+                    "debt_calendar"
                 ) -> initialRoute
 
                 Regex("space_detail/[A-Za-z0-9_-]+").matches(initialRoute) -> initialRoute
@@ -142,13 +182,13 @@ fun PockitApp(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             com.invatech.pockit.ui.common.OfflineStatusCard(online, offlineSync) {
                 navController.navigate("perks") { launchSingleTop = true }
             }
         }, bottomBar = {
-            PockitBottomBar(
+            if (currentRoute in bottomBarScreens.map { it.route }) PockitBottomBar(
                 currentRoute = currentRoute, onNavigate = { screen ->
                     navController.navigate(screen.route) {
                         popUpTo(navController.graph.findStartDestination().id) {
@@ -163,7 +203,7 @@ fun PockitApp(
             CompositionLocalProvider(
                 LocalSharedTransitionScope provides this
             ) {
-                val offlineRoutes = setOf("home", "all_transactions", "insights", "advanced_reports", "planner", "budgets", "perks")
+                val offlineRoutes = setOf("home", "all_transactions", "insights", "advanced_reports", "planner", "budgets", "perks", "debt", "debt_add", "debt_calendar", "debt_detail/{loanId}", "debt_edit/{loanId}")
                 if (!online && currentRoute != null && currentRoute !in offlineRoutes) {
                     androidx.compose.foundation.layout.Box(Modifier.padding(innerPadding)) {
                         com.invatech.pockit.ui.common.OfflineFeatureScreen {
@@ -191,6 +231,7 @@ fun PockitApp(
                                 userId = uid,
                                 userName = accountName,
                                 unreadNotificationCount = unreadNotificationCount,
+                                settlementPendingCount = pendingSettlements,
                                 openAddSheetOnLaunch = openAddExpense,
                                 onAddSheetLaunched = onAddExpenseHandled,
                                 onNotificationClick = {
@@ -207,6 +248,8 @@ fun PockitApp(
                                 onGoals = { navController.navigate("goals") },
                                 onReview = { navController.navigate("upi_review") },
                                 onPlanner = { navController.navigate("planner") },
+                                onSettlements = { navController.navigate("groups") },
+                                onMoneyTools = { navController.navigate("money_tools") },
                                 onNavigateToBudgets = {
                                     navController.navigate("budgets")
                                 })
@@ -307,6 +350,33 @@ fun PockitApp(
                                 onBack = { navController.popBackStack() })
                         }
                     }
+                    composable("money_tools") {
+                        MoneyToolsScreen(
+                            onBack = { navController.popBackStack() },
+                            onAccounts = { navController.navigate("wealth") },
+                            onDebt = { navController.navigate("debt") },
+                            onGoals = { navController.navigate("goals") },
+                            onBudgets = { navController.navigate("budgets") },
+                            onPlanner = { navController.navigate("planner") }
+                        )
+                    }
+                    composable("wealth") {
+                        com.invatech.pockit.ui.wealth.WealthScreen(
+                            socialNetPaise = socialNetPaise,
+                            socialPayablesPaise = socialPayablesPaise,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Screen.Groups.route) {
+                        GroupsHubScreen(
+                            friendCount = friends.size,
+                            spaceCount = spaces.size,
+                            pendingSettlements = pendingSettlements,
+                            smartSettlements = smartSettlements,
+                            onFriends = { navController.navigate("friends") },
+                            onSpaces = { navController.navigate("space") }
+                        )
+                    }
                     composable(Screen.Friends.route) {
                         CompositionLocalProvider(
                             LocalNavAnimatedVisibilityScope provides this@composable,
@@ -315,7 +385,7 @@ fun PockitApp(
                             androidx.activity.compose.BackHandler(enabled = navController.previousBackStackEntry != null) {
                                 navController.popBackStack()
                             }
-                            FriendsScreen()
+                            FriendsScreen(friendsVm = friendsViewModel)
                         }
                     }
                     composable(Screen.Space.route) {
@@ -331,6 +401,29 @@ fun PockitApp(
                                     navController.navigate("space_detail/$spaceId")
                                 })
                         }
+                    }
+                    composable(Screen.Debt.route) {
+                        DebtDashboardScreen(
+                            viewModel = debtViewModel,
+                            onAddLoan = { navController.navigate("debt_add") },
+                            onOpenLoan = { navController.navigate("debt_detail/$it") },
+                            onOpenCalendar = { navController.navigate("debt_calendar") }
+                        )
+                    }
+                    composable("debt_add") {
+                        AddLoanScreen(debtViewModel, onBack = { navController.popBackStack() })
+                    }
+                    composable("debt_calendar") {
+                        EmiCalendarScreen(debtViewModel, onBack = { navController.popBackStack() }, onOpenLoan = { navController.navigate("debt_detail/$it") })
+                    }
+                    composable("debt_detail/{loanId}") { entry ->
+                        val loanId = entry.arguments?.getString("loanId") ?: return@composable
+                        LoanDetailScreen(debtViewModel, loanId, onBack = { navController.popBackStack() }, onEdit = { navController.navigate("debt_edit/${it.id}") })
+                    }
+                    composable("debt_edit/{loanId}") { entry ->
+                        val loanId = entry.arguments?.getString("loanId") ?: return@composable
+                        val loan by debtViewModel.loan(loanId).collectAsState(initial = null)
+                        loan?.let { AddLoanScreen(debtViewModel, onBack = { navController.popBackStack() }, editLoan = it) }
                     }
                     composable("space_detail/{spaceId}") { backStackEntry ->
                         val spaceId =

@@ -2,6 +2,7 @@ package com.invatech.pockit.ui.home.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invatech.pockit.domain.Money
+import com.invatech.pockit.R
 import com.invatech.pockit.ui.home.HomeTransactionUi
 import com.invatech.pockit.ui.home.model.WalletTransactionType
 import com.invatech.pockit.ui.theme.ExpenseRed
@@ -96,7 +101,10 @@ import com.invatech.pockit.ui.theme.PockitPurple
 import com.invatech.pockit.ui.theme.PockitSecondaryText
 import com.invatech.pockit.ui.theme.PockitSurface
 import com.invatech.pockit.ui.theme.PockitText
+import com.invatech.pockit.ui.theme.ChristmasCardDecor
+import com.invatech.pockit.ui.theme.LocalFestivalTheme
 import java.util.Calendar
+import kotlinx.coroutines.delay
 
 private fun dashboardMoney(paise: Long): String = Money.format(paise).let {
     if (paise % 100L == 0L) it.removeSuffix(".00") else it
@@ -115,109 +123,195 @@ fun PockitMark(modifier: Modifier = Modifier) {
 
 @Composable
 fun CinematicCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = PockitSurface, contentColor = PockitText,
-        border = BorderStroke(1.dp, PockitBorder)
-    ) {
+    val festival = LocalFestivalTheme.current
+    Box(modifier.fillMaxWidth()) {
+      Surface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = festival.palette.surface, contentColor = festival.palette.text,
+        border = BorderStroke(1.dp, festival.palette.border)
+      ) {
         Column(
             Modifier
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            PastelPink.copy(alpha = .48f),
-                            PockitSurface,
-                            PastelLilac.copy(alpha = .38f)
+                            if (festival.isChristmas) festival.palette.secondarySoft.copy(alpha = .52f) else PastelPink.copy(alpha = .48f),
+                            festival.palette.surface,
+                            if (festival.isChristmas) festival.palette.primarySoft.copy(alpha = .55f) else PastelLilac.copy(alpha = .38f)
                         )
                     )
                 )
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = if (festival.isChristmas) 28.dp else 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content
         )
+      }
+      ChristmasCardDecor()
     }
 }
 
-/** Procedural sunset artwork avoids network/image loading on the dashboard. */
+private enum class DashboardDayPhase { MORNING, AFTERNOON, EVENING, NIGHT }
+
+private fun dashboardDayPhase(hour: Int): DashboardDayPhase = when (hour) {
+    in 5..10 -> DashboardDayPhase.MORNING
+    in 11..16 -> DashboardDayPhase.AFTERNOON
+    in 17..20 -> DashboardDayPhase.EVENING
+    else -> DashboardDayPhase.NIGHT
+}
+
+private fun dashboardGreeting(hour: Int): String = when (dashboardDayPhase(hour)) {
+    DashboardDayPhase.MORNING -> "Good Morning,"
+    DashboardDayPhase.AFTERNOON -> "Good Afternoon,"
+    DashboardDayPhase.EVENING -> "Good Evening,"
+    DashboardDayPhase.NIGHT -> "Good Night,"
+}
+
+private fun dashboardTagline(hour: Int): String = when (dashboardDayPhase(hour)) {
+    DashboardDayPhase.MORNING -> "A fresh day, a fresh start! ✨"
+    DashboardDayPhase.AFTERNOON -> "Keep your money goals on track ✨"
+    DashboardDayPhase.EVENING -> "A quick check-in for your day ✨"
+    DashboardDayPhase.NIGHT -> "Rest easy. Tomorrow is planned ✨"
+}
+
 @Composable
-fun SunsetMountains(modifier: Modifier = Modifier) {
+private fun rememberDashboardHour(): Int {
+    var hour by remember { mutableStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        }
+    }
+    return hour
+}
+
+/** Clock-aware procedural landscape; no network or raster asset is needed. */
+@Composable
+fun TimeAwareMountains(hour: Int, modifier: Modifier = Modifier) {
+    val phase = dashboardDayPhase(hour)
+    val christmas = LocalFestivalTheme.current.isChristmas
+    val sky = if (christmas) when (phase) {
+        DashboardDayPhase.MORNING -> listOf(Color(0xFFDDF3F0), Color(0xFFFFF8EA))
+        DashboardDayPhase.AFTERNOON -> listOf(Color(0xFFCDECF1), Color(0xFFFFFBF1))
+        DashboardDayPhase.EVENING -> listOf(Color(0xFFB9C8DC), Color(0xFFF7D9D7))
+        DashboardDayPhase.NIGHT -> listOf(Color(0xFF173C38), Color(0xFF395D59))
+    } else when (phase) {
+        DashboardDayPhase.MORNING -> listOf(Color(0xFFFFE8D8), Color(0xFFFFF7F0))
+        DashboardDayPhase.AFTERNOON -> listOf(Color(0xFFDDF4FF), Color(0xFFF7FCFF))
+        DashboardDayPhase.EVENING -> listOf(Color(0xFFE7D9FF), Color(0xFFFFE5DC))
+        DashboardDayPhase.NIGHT -> listOf(Color(0xFF332B56), Color(0xFF74658F))
+    }
+    val orbColor = when (phase) {
+        DashboardDayPhase.MORNING -> Color(0xFFFFC45B)
+        DashboardDayPhase.AFTERNOON -> Color(0xFFFFD76A)
+        DashboardDayPhase.EVENING -> Color(0xFFFF8A65)
+        DashboardDayPhase.NIGHT -> Color(0xFFFFF3C7)
+    }
+    val rearMountain = if (christmas) when (phase) {
+        DashboardDayPhase.MORNING, DashboardDayPhase.AFTERNOON -> Color(0xFF9FC6BA)
+        DashboardDayPhase.EVENING -> Color(0xFF759E91)
+        DashboardDayPhase.NIGHT -> Color(0xFF34594F)
+    } else when (phase) {
+        DashboardDayPhase.MORNING -> Color(0xFFE7D8F8)
+        DashboardDayPhase.AFTERNOON -> Color(0xFFCDEBDD)
+        DashboardDayPhase.EVENING -> Color(0xFFC9B7E8)
+        DashboardDayPhase.NIGHT -> Color(0xFF51476F)
+    }
+    val frontMountain = if (christmas) when (phase) {
+        DashboardDayPhase.MORNING, DashboardDayPhase.AFTERNOON -> Color(0xFF5C8E78)
+        DashboardDayPhase.EVENING -> Color(0xFF426F60)
+        DashboardDayPhase.NIGHT -> Color(0xFF24483F)
+    } else when (phase) {
+        DashboardDayPhase.MORNING -> Color(0xFFF6CFCB)
+        DashboardDayPhase.AFTERNOON -> Color(0xFFAED8CF)
+        DashboardDayPhase.EVENING -> Color(0xFFE7A8B5)
+        DashboardDayPhase.NIGHT -> Color(0xFF403958)
+    }
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val sun = Offset(w * .70f, h * .46f)
+        val skyCenter = Offset(w * .72f, h * .50f)
         drawCircle(
-            Brush.radialGradient(
-                listOf(PockitOrange.copy(alpha = .30f), Color.Transparent),
-                sun,
-                w * .55f
-            ), w * .55f, sun
+            brush = Brush.radialGradient(
+                listOf(sky.first(), sky.last().copy(alpha = .72f), Color.Transparent),
+                center = skyCenter,
+                radius = w * .64f
+            ),
+            radius = w * .64f,
+            center = skyCenter
         )
-        drawCircle(
-            Brush.verticalGradient(listOf(PockitOrangeLight, PockitOrangeDeep)),
-            h * .28f,
-            sun
-        )
-        fun mountain(points: List<Pair<Float, Float>>, color: Color) {
-            val p = Path().apply {
-                moveTo(0f, h); points.forEach { (x, y) ->
-                lineTo(
-                    w * x,
-                    h * y
-                )
-            }; lineTo(w, h); close()
+        val orb = Offset(
+            w * .72f,
+            h * when (phase) {
+                DashboardDayPhase.MORNING -> .45f
+                DashboardDayPhase.AFTERNOON -> .27f
+                DashboardDayPhase.EVENING -> .52f
+                DashboardDayPhase.NIGHT -> .31f
             }
-            drawPath(p, color)
+        )
+        drawCircle(
+            Brush.radialGradient(listOf(orbColor.copy(alpha = .34f), Color.Transparent), orb, w * .35f),
+            w * .35f,
+            orb
+        )
+        drawCircle(orbColor, h * .20f, orb)
+        if (phase == DashboardDayPhase.NIGHT) {
+            listOf(.18f to .20f, .38f to .32f, .57f to .14f, .89f to .20f, .82f to .48f).forEach { (x, y) ->
+                drawCircle(Color.White.copy(alpha = .82f), 1.4.dp.toPx(), Offset(w * x, h * y))
+            }
+        }
+        fun mountain(points: List<Pair<Float, Float>>, color: Color) {
+            val path = Path().apply {
+                moveTo(0f, h)
+                points.forEach { (x, y) -> lineTo(w * x, h * y) }
+                lineTo(w, h)
+                close()
+            }
+            drawPath(path, color)
         }
         mountain(
-            listOf(
-                0f to .85f,
-                .16f to .63f,
-                .28f to .73f,
-                .43f to .48f,
-                .51f to .58f,
-                .68f to .39f,
-                .77f to .59f,
-                .91f to .48f,
-                1f to .63f
-            ), PastelLilac
+            listOf(0f to .85f, .16f to .63f, .28f to .73f, .43f to .48f, .51f to .58f, .68f to .39f, .77f to .59f, .91f to .48f, 1f to .63f),
+            rearMountain
         )
         mountain(
-            listOf(
-                0f to .95f,
-                .20f to .76f,
-                .35f to .85f,
-                .50f to .67f,
-                .68f to .41f,
-                .61f to .72f,
-                .76f to .65f,
-                .90f to .84f,
-                1f to .69f
-            ), PastelPeach
+            listOf(0f to .95f, .20f to .76f, .35f to .85f, .50f to .67f, .68f to .41f, .61f to .72f, .76f to .65f, .90f to .84f, 1f to .69f),
+            frontMountain
         )
+        if (christmas) {
+            val snowCap = Path().apply {
+                moveTo(w * .55f, h * .57f)
+                lineTo(w * .68f, h * .39f)
+                lineTo(w * .74f, h * .54f)
+                lineTo(w * .69f, h * .50f)
+                lineTo(w * .65f, h * .55f)
+                lineTo(w * .61f, h * .49f)
+                close()
+            }
+            drawPath(snowCap, Color.White.copy(alpha = .92f))
+            repeat(7) { index ->
+                drawCircle(
+                    Color.White.copy(alpha = .78f),
+                    (1.2f + index % 2) * density,
+                    Offset(w * (.18f + index * .115f), h * (.18f + (index % 3) * .12f))
+                )
+            }
+        }
         val ridge = Path().apply {
-            moveTo(w * .48f, h * .72f); lineTo(w * .68f, h * .41f); lineTo(
-            w * .60f,
-            h * .64f
-        ); lineTo(w * .63f, h * .66f); lineTo(w * .49f, h * .80f)
+            moveTo(w * .48f, h * .72f)
+            lineTo(w * .68f, h * .41f)
+            lineTo(w * .60f, h * .64f)
+            lineTo(w * .63f, h * .66f)
+            lineTo(w * .49f, h * .80f)
         }
-        drawPath(ridge, PockitOrange.copy(alpha = .38f), style = Stroke(1.1.dp.toPx()))
+        drawPath(ridge, orbColor.copy(alpha = .42f), style = Stroke(1.1.dp.toPx()))
         mountain(
-            listOf(
-                0f to 1f,
-                .22f to .88f,
-                .39f to .96f,
-                .59f to .81f,
-                .79f to .95f,
-                1f to .88f
-            ), PockitBackground
+            listOf(0f to 1f, .22f to .88f, .39f to .96f, .59f to .81f, .79f to .95f, 1f to .88f),
+            if (phase == DashboardDayPhase.NIGHT) Color(0xFF28243D) else PockitBackground
         )
         drawRect(
             Brush.horizontalGradient(
-                listOf(
-                    PockitBackground,
-                    Color.Transparent,
-                    Color.Transparent
-                )
+                listOf(PockitBackground, Color.Transparent, Color.Transparent),
+                endX = w * .72f
             )
         )
     }
@@ -228,6 +322,7 @@ fun DashboardGreeting(
     userName: String, unread: Int, onNotifications: () -> Unit, onSettings: () -> Unit,
     onRewards: () -> Unit = {}, userId: String? = null
 ) {
+    val hour = rememberDashboardHour()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PockitMark(Modifier.size(30.dp))
@@ -280,8 +375,9 @@ fun DashboardGreeting(
                 .fillMaxWidth()
                 .heightIn(min = 105.dp)
         ) {
-            SunsetMountains(
-                Modifier
+            TimeAwareMountains(
+                hour = hour,
+                modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .width(205.dp)
                     .height(112.dp)
@@ -290,11 +386,8 @@ fun DashboardGreeting(
                 Modifier.padding(top = 10.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                 Text(
-                    when (hour) {
-                        in 5..11 -> "Good Morning,"; in 12..16 -> "Good Afternoon,"; else -> "Good Evening,"
-                    },
+                    dashboardGreeting(hour),
                     fontSize = 22.sp, fontWeight = FontWeight.Medium
                 )
                 Text(
@@ -311,6 +404,147 @@ fun DashboardGreeting(
                     color = PockitSecondaryText,
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun ChristmasDashboardGreeting(
+    userName: String,
+    unread: Int,
+    onNotifications: () -> Unit,
+    onSettings: () -> Unit,
+    onRewards: () -> Unit = {},
+    userId: String? = null
+) {
+    val festival = LocalFestivalTheme.current
+    val hour = rememberDashboardHour()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(255.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(festival.palette.secondarySoft)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.pockit_christmas_hero),
+            contentDescription = "Santa panda beside a Christmas tree and gifts",
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    listOf(
+                        festival.palette.surface.copy(alpha = .98f),
+                        festival.palette.surface.copy(alpha = .80f),
+                        Color.Transparent,
+                        Color.Transparent
+                    )
+                )
+            )
+        )
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            PockitMark(Modifier.size(32.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Pockit", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Surface(onClick = onRewards, shape = CircleShape, color = festival.palette.surface.copy(alpha = .90f)) {
+                Icon(Icons.Rounded.ShoppingCart, "Open feature store", Modifier.padding(10.dp).size(19.dp), tint = festival.palette.secondary)
+            }
+            IconButton(onClick = onNotifications) {
+                BadgedBox(badge = {
+                    if (unread > 0) Badge(containerColor = festival.palette.secondary) {
+                        Text(if (unread > 99) "99+" else "$unread")
+                    }
+                }) { Icon(Icons.Rounded.NotificationsNone, "Notifications", tint = festival.palette.text) }
+            }
+            Surface(onClick = onSettings, shape = CircleShape, color = festival.palette.surface.copy(alpha = .90f)) {
+                com.invatech.pockit.ui.common.UserAvatar(userId, userName, Modifier.size(40.dp))
+            }
+        }
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, top = 48.dp).fillMaxWidth(.56f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                dashboardGreeting(hour),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                userName.substringBefore(' ').ifBlank { "there" },
+                fontSize = 30.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text("Track · Spend · Save", color = festival.palette.textMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
+            color = festival.palette.primary.copy(alpha = .92f),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(50)
+        ) {
+            Text("❄  Merry money season", Modifier.padding(horizontal = 13.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun FreshDashboardGreeting(
+    userName: String,
+    unread: Int,
+    onNotifications: () -> Unit,
+    onSettings: () -> Unit,
+    onRewards: () -> Unit = {},
+    userId: String? = null
+) {
+    val palette = LocalFestivalTheme.current.palette
+    val hour = rememberDashboardHour()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PockitMark(Modifier.size(42.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Pockit", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Surface(onClick = onRewards, shape = CircleShape, color = PastelPeach) {
+                Icon(Icons.Rounded.ShoppingCart, "Feature access", Modifier.padding(11.dp).size(21.dp), tint = PockitOrangeDeep)
+            }
+            IconButton(onClick = onNotifications) {
+                BadgedBox(badge = {
+                    if (unread > 0) Badge(containerColor = Color(0xFFFF5F8F)) { Text(if (unread > 99) "99+" else "$unread") }
+                }) { Icon(Icons.Rounded.NotificationsNone, "Notifications", tint = palette.text) }
+            }
+            Surface(onClick = onSettings, shape = CircleShape, color = PastelPeach) {
+                com.invatech.pockit.ui.common.UserAvatar(userId, userName, Modifier.size(44.dp))
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(184.dp)) {
+            TimeAwareMountains(
+                hour = hour,
+                modifier = Modifier.align(Alignment.BottomEnd).width(230.dp).height(158.dp)
+            )
+            Column(
+                Modifier.align(Alignment.CenterStart).fillMaxWidth(.58f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    dashboardGreeting(hour),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    userName.substringBefore(' ').ifBlank { "there" },
+                    fontSize = 34.sp,
+                    lineHeight = 37.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(dashboardTagline(hour), style = MaterialTheme.typography.bodyMedium, color = palette.textMuted)
             }
         }
     }
@@ -773,7 +1007,7 @@ private fun LegacyCategorySpending(rows: List<HomeTransactionUi>, onSeeAll: () -
 }
 
 @Composable
-fun CategorySpending(rows: List<HomeTransactionUi>, onSeeAll: () -> Unit) {
+private fun IllustratedCategorySpending(rows: List<HomeTransactionUi>, onSeeAll: () -> Unit) {
     val slices = remember(rows) {
         rows.filter { it.type == WalletTransactionType.EXPENSE }
             .groupBy { it.category }
@@ -1199,4 +1433,9 @@ private fun DetailedCategorySpending(rows: List<HomeTransactionUi>, onSeeAll: ()
             }
         }
     }
+}
+
+@Composable
+fun CategorySpending(rows: List<HomeTransactionUi>, onSeeAll: () -> Unit) {
+    DetailedCategorySpending(rows, onSeeAll)
 }

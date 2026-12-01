@@ -215,7 +215,7 @@ class MainActivity : FragmentActivity() {
 
             PockitTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
+                    modifier = Modifier.fillMaxSize(), color = Color.Transparent
                 ) {
                     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
                         Crossfade(

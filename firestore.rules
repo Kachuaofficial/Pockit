@@ -40,6 +40,14 @@ service cloud.firestore {
       match /settings/{settingId} {
         allow read, write: if isOwner(userId);
       }
+      // Gamification rewards are calculated by trusted Cloud Functions. The client may only read.
+      match /gamification/{documentId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+      match /gamificationEvents/{eventId} {
+        allow read, write: if false;
+      }
 
       match /budgets/{budgetId} {
         allow read, delete: if isOwner(userId);
@@ -50,6 +58,17 @@ service cloud.firestore {
       }
       match /subscriptions/{subscriptionId} {
         allow read, write: if isOwner(userId);
+      }
+      match /accounts/{accountId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.balancePaise is int
+          && request.resource.data.balancePaise >= 0
+          && request.resource.data.reservedPaise is int
+          && request.resource.data.reservedPaise >= 0
+          && request.resource.data.reservedPaise <= request.resource.data.balancePaise;
       }
 
       // Wallet and personal transactions: strictly private to the authenticated owner

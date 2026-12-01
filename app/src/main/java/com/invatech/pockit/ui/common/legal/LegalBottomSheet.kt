@@ -302,7 +302,7 @@ private fun PrivacyPolicyContent() {
         LegalSection(
             number = "4",
             title = "Third-Party Services & Advertising",
-            body = "Pockit uses Google Identity for sign-in, Firebase for account sync, and Google AdMob for banner, native and optional rewarded ads. Reward videos are shown only after you choose a clearly labelled offer. Completing one stores a 24-hour feature unlock locally on your device. AdMob and its advertising partners may process device identifiers and ad interaction data. Consent choices can be managed through the app's ad privacy controls. Firebase App Check and Play Integrity help verify authentic app requests. Pockit does not sell subscriptions or virtual coins."
+            body = "Pockit uses Google Identity for sign-in, Firebase for account sync and push delivery, and Google AdMob for banner, native and optional rewarded ads. Reward videos are shown only after you choose a clearly labelled offer. Depending on that offer, completion either stores a 24-hour feature unlock locally or credits the displayed number of no-cash-value Pockit Coins to your account. AdMob and its advertising partners may process device identifiers and ad interaction data. Consent choices can be managed through the app's ad privacy controls. Firebase App Check and Play Integrity help verify authentic app requests. Pockit does not sell subscriptions or virtual coins."
         )
 
         LegalSection(
@@ -377,8 +377,8 @@ private fun TermsOfServiceContent() {
             title = "Governing Law",
             body = "These Terms are governed by and construed in accordance with the laws of India. Any legal dispute shall be subject to the exclusive jurisdiction of the competent courts in India."
         )
-        LegalSection(number = "7", title = "Advertising and rewarded access",
-            body = "Pockit is supported by advertising and does not sell subscriptions or virtual coins. Banner and native ads may appear during everyday use. Reward videos are optional and appear only after you select an offer. Completing a rewarded video unlocks the named feature on that device for 24 hours; closing it early does not unlock access. Watching again extends access by another 24 hours. Core personal expense tracking remains available without completing a rewarded video.")
+        LegalSection(number = "7", title = "Advertising, coins and reminders",
+            body = "Pockit is supported by advertising and does not sell subscriptions or virtual coins. Banner and native ads may appear during everyday use. Reward videos are optional and appear only after you select a clearly labelled offer. A completed offer may unlock a named feature for 24 hours or credit 200 Pockit Coins; closing early grants no reward. Coins have no cash value, cannot be purchased, transferred or withdrawn, and may be spent on optional in-app actions such as payment reminders. Each reminder currently costs 100 coins and is subject to anti-spam limits. Core personal expense tracking remains available without watching rewarded ads.")
     }
 }
 

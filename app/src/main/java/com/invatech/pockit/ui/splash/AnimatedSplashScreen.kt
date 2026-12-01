@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -87,7 +88,7 @@ fun AnimatedSplashScreen(isCheckingAuth: Boolean, onSplashFinished: () -> Unit) 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmCream),
+            .background(Color.Transparent),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -110,7 +111,7 @@ fun AnimatedSplashScreen(isCheckingAuth: Boolean, onSplashFinished: () -> Unit) 
                         ambientColor = Color(0x1F000000)
                     )
                     .clip(RoundedCornerShape(26.dp))
-                    .background(com.invatech.pockit.ui.theme.PockitElevated),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 if (appIconBitmap != null) {

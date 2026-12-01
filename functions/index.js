@@ -17,6 +17,7 @@ setGlobalOptions({ region: "asia-south2" });
 
 // Account-scoped offline transaction sync.
 Object.assign(exports, require("./monetization"));
+Object.assign(exports, require("./gamification"));
 
 /**
  * Triggered whenever a new transaction is created in friend_transactions.

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +74,7 @@ import com.invatech.pockit.ui.friends.model.ExpenseDirection
 import com.invatech.pockit.ui.friends.model.FriendTransaction
 import com.invatech.pockit.ui.friends.model.FriendWithBalance
 import com.invatech.pockit.ui.friends.model.TransactionStatus
+import com.invatech.pockit.data.gamification.ReminderTone
 import com.invatech.pockit.ui.home.components.RecordDoodleBackdrop
 import com.invatech.pockit.ui.space.util.formatMoney
 import com.invatech.pockit.ui.theme.CocoaEspresso
@@ -92,6 +94,7 @@ fun FriendDetailScreen(
     onDismiss: () -> Unit,
     onAddExpense: (direction: ExpenseDirection) -> Unit,
     onSettleUp: () -> Unit,
+    onSendReminder: (ReminderTone) -> Unit,
     onConfirmTransaction: (String) -> Unit,
     onRejectTransaction: (String) -> Unit,
     onDeleteTransaction: (String) -> Unit,
@@ -104,6 +107,38 @@ fun FriendDetailScreen(
     val txs = friendWithBalance.transactions
 
     var showRemoveFriendDialog by remember { mutableStateOf(false) }
+    var showReminderDialog by remember { mutableStateOf(false) }
+    var selectedReminderTone by remember { mutableStateOf(ReminderTone.POLITE) }
+
+    if (showReminderDialog) {
+        AlertDialog(
+            onDismissRequest = { showReminderDialog = false },
+            title = { Text("Remind ${friend.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Each notification costs 100 Pockit Coins. One reminder per friend every 6 hours.", style = MaterialTheme.typography.bodySmall)
+                    ReminderTone.entries.forEach { tone ->
+                        Surface(
+                            onClick = { selectedReminderTone = tone },
+                            color = if (selectedReminderTone == tone) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(tone.title, fontWeight = FontWeight.Bold)
+                                Text(tone.preview(friend.name, formatMoney(balance).removePrefix("₹")), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showReminderDialog = false; onSendReminder(selectedReminderTone) }) {
+                    Text("Send · 100 coins")
+                }
+            },
+            dismissButton = { TextButton(onClick = { showReminderDialog = false }) { Text("Cancel") } }
+        )
+    }
 
     if (showRemoveFriendDialog) {
         AlertDialog(
@@ -208,6 +243,16 @@ fun FriendDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+
+                        if (balance > 0.009) {
+                            IconButton(onClick = { showReminderDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = "Send payment reminder",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
 
                         // Share reminder button
                         IconButton(
@@ -328,6 +373,51 @@ fun FriendDetailScreen(
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (balance > 0.009) {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) .42f else .7f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = .28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondary) {
+                                    Icon(
+                                        Icons.Rounded.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondary,
+                                        modifier = Modifier.padding(10.dp).size(22.dp)
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("Request payment", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text(
+                                        "Send ${friend.name} a Pockit notification for ${formatMoney(balance)}.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Surface(color = MaterialTheme.colorScheme.surface, shape = CircleShape) {
+                                    Text("🪙 100", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                            Button(
+                                onClick = { showReminderDialog = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Choose reminder tone · 100 coins", fontWeight = FontWeight.Bold)
                             }
                         }
                     }

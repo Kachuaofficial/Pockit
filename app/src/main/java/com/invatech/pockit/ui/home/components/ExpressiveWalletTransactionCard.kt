@@ -90,6 +90,7 @@ import com.invatech.pockit.ui.theme.PastelPink
 import com.invatech.pockit.ui.theme.PastelSky
 import com.invatech.pockit.ui.theme.PastelYellow
 import com.invatech.pockit.ui.theme.WarmBorder
+import com.invatech.pockit.ui.theme.ChristmasCardDecor
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -451,6 +452,7 @@ fun ExpressiveWalletTransactionCard(
                     )
                 }
             }
+            ChristmasCardDecor()
         }
     }
 }

@@ -22,4 +22,11 @@ object PockitMigrations {
             db.execSQL("CREATE TABLE IF NOT EXISTS pending_wallet_entries (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, amountPaise INTEGER NOT NULL, type TEXT NOT NULL, category TEXT NOT NULL, createdAtMillis INTEGER NOT NULL)")
         }
     }
+    val FROM_4_TO_5 = object : androidx.room.migration.Migration(4, 5) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS loans (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, lenderName TEXT NOT NULL, category TEXT NOT NULL, originalAmountPaise INTEGER NOT NULL, outstandingAmountPaise INTEGER NOT NULL, annualInterestRate REAL NOT NULL, processingFeesPaise INTEGER NOT NULL, monthlyEmiPaise INTEGER NOT NULL, startDateMillis INTEGER NOT NULL, tenureMonths INTEGER NOT NULL, firstEmiDateMillis INTEGER NOT NULL, dueDayOfMonth INTEGER NOT NULL, emisPaid INTEGER NOT NULL, interestType TEXT NOT NULL, autoDebitEnabled INTEGER NOT NULL, agreementUri TEXT NOT NULL, notes TEXT NOT NULL, reminderDaysCsv TEXT NOT NULL, status TEXT NOT NULL, createdAtMillis INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS loan_payments (id TEXT NOT NULL PRIMARY KEY, loanId TEXT NOT NULL, amountPaise INTEGER NOT NULL, principalPaise INTEGER NOT NULL, interestPaise INTEGER NOT NULL, paymentType TEXT NOT NULL, paidAtMillis INTEGER NOT NULL, linkedTransactionId TEXT, notes TEXT NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_loan_payments_loanId ON loan_payments(loanId)")
+        }
+    }
 }

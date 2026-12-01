@@ -13,6 +13,8 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(
@@ -20,6 +22,7 @@ sealed class Screen(
 ) {
     object Home : Screen("home", "Home", Icons.Rounded.Home)
     object Friends : Screen("friends", "Friends", Icons.Rounded.People)
+    object Groups : Screen("groups", "Groups", Icons.Rounded.Groups)
     object Space : Screen("space", "Space", Icons.Rounded.Layers)
     object Transactions :
         Screen("all_transactions", "Transactions", Icons.AutoMirrored.Rounded.ReceiptLong)
@@ -27,12 +30,13 @@ sealed class Screen(
     object Insights : Screen("insights", "Insights", Icons.Rounded.BarChart)
     object Budgets : Screen("budgets", "Budgets", Icons.Rounded.PieChart)
     object Profile : Screen("profile", "Profile", Icons.Rounded.Person)
+    object Debt : Screen("debt", "Debt Space", Icons.Rounded.AccountBalanceWallet)
 }
 
 val bottomBarScreens = listOf(
     Screen.Home,
     Screen.Transactions,
-    Screen.Friends,
+    Screen.Groups,
     Screen.Insights,
-    Screen.Space
+    Screen.Profile
 )

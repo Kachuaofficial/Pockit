@@ -119,3 +119,84 @@ class RewardedFeatureController {
         ad = null
     }
 }
+
+/** Explicit opt-in rewarded interstitial used only for the clearly labelled +200 coin offer. */
+class RewardedCoinController {
+    private val mutable = MutableStateFlow(RewardedUnlockState())
+    val state = mutable.asStateFlow()
+    private val main = Handler(Looper.getMainLooper())
+    private var ad: RewardedInterstitialAd? = null
+    private var loadedAt = 0L
+    private var closed = false
+
+    fun load() {
+        if (closed || mutable.value.loading || mutable.value.showing || ad != null ||
+            !AdManager.adsReady.value || !com.invatech.pockit.data.network.NetworkMonitor.online.value) return
+        mutable.value = RewardedUnlockState(loading = true)
+        RewardedInterstitialAd.load(
+            AdRequest.Builder(AdConfig.COIN_REWARDED_AD_UNIT_ID).build(),
+            object : AdLoadCallback<RewardedInterstitialAd> {
+                override fun onAdLoaded(ad: RewardedInterstitialAd) {
+                    main.post {
+                        if (closed) ad.destroy() else {
+                            this@RewardedCoinController.ad = ad
+                            loadedAt = android.os.SystemClock.elapsedRealtime()
+                            mutable.value = RewardedUnlockState(ready = true)
+                        }
+                    }
+                }
+
+                override fun onAdFailedToLoad(adError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) {
+                    main.post {
+                        AdManager.reportLoadFailure("coin rewarded", adError)
+                        if (!closed) {
+                            val rejected = adError.message.contains("403", ignoreCase = true)
+                            mutable.value = RewardedUnlockState(
+                                error = if (rejected) {
+                                    "AdMob rejected this ad request. Update the app and try again; if this is a release build, check the app and ad-unit status in AdMob."
+                                } else {
+                                    "No coin ad is available right now. Please try again later."
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    /** Reward callback only opens the single-use server receipt; the backend owns the coin balance. */
+    fun show(activity: Activity, onEarned: () -> Unit) {
+        val value = ad ?: run { load(); return }
+        if (closed || mutable.value.showing || !AdManager.adsReady.value) return
+        if (android.os.SystemClock.elapsedRealtime() - loadedAt >= 45L * 60L * 1000L) {
+            value.destroy(); ad = null; load(); return
+        }
+        mutable.value = RewardedUnlockState(showing = true)
+        value.adEventCallback = object : RewardedInterstitialAdEventCallback {
+            override fun onAdDismissedFullScreenContent() {
+                main.post {
+                    value.destroy(); ad = null
+                    mutable.value = RewardedUnlockState()
+                    load()
+                }
+            }
+
+            override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
+                main.post {
+                    value.destroy(); ad = null
+                    mutable.value = RewardedUnlockState(error = "The reward video could not open. No coins were charged or added.")
+                    load()
+                }
+            }
+        }
+        ad = null
+        value.show(activity, OnUserEarnedRewardListener { main.post(onEarned) })
+    }
+
+    fun close() {
+        closed = true
+        ad?.destroy()
+        ad = null
+    }
+}

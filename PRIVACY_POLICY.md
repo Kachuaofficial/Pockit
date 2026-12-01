@@ -1,7 +1,7 @@
 # Privacy Policy for Pockit
 
 **Effective Date:** October 31, 2026  
-**Last Updated:** November 24, 2026  
+**Last Updated:** December 1, 2026  
 
 Welcome to **Pockit** ("we", "our", or "us"), an Android application developed by **InvaTech**. This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our mobile application **Pockit** (Package Name: `com.invatech.pockit`).
 
@@ -11,9 +11,9 @@ By installing or using Pockit, you agree to the collection and use of informatio
 
 ## Advertising, rewarded access and app verification
 
-Pockit is supported by banner, native and optional rewarded ads. It does not sell Pro subscriptions or virtual coins. Reward videos are shown only after you select a clearly labelled offer. Completing one stores the named feature's 24-hour expiry locally on your device.
+Pockit is supported by banner, native and optional rewarded ads. It does not sell Pro subscriptions or virtual coins. Reward videos are shown only after you select a clearly labelled offer. Depending on the offer, completion either stores the named feature's 24-hour expiry locally or credits 200 no-cash-value Pockit Coins to your server-synced rewards profile. Coins can be used for optional in-app actions such as a 100-coin payment reminder; they cannot be purchased, transferred, withdrawn or redeemed for cash.
 
-Google AdMob may process ad and device identifiers needed to deliver, measure and protect advertising. Firebase App Check and Google Play Integrity verify authentic app requests. Receipt images continue to be processed on the device by ML Kit. Rewarded feature access does not change the handling of your financial wallet records.
+Google AdMob may process ad and device identifiers needed to deliver, measure and protect advertising. Firebase App Check and Google Play Integrity verify authentic app requests. Receipt images continue to be processed on the device by ML Kit. Pockit stores single-use reward receipts, coin balances and reminder cooldowns to prevent duplicate rewards and notification spam. Rewarded access does not change the handling of your financial wallet records.
 
 ## 1. Information We Collect
 
@@ -24,6 +24,8 @@ Google AdMob may process ad and device identifiers needed to deliver, measure an
 ### B. Financial & Transactional Data (User-Generated)
 - **Expenses & Budgets:** Expense descriptions, amounts, timestamps, payment methods, transaction categories, and budget targets that you manually create or manage within the app.
 - **Spaces & Group Settlements:** Information regarding shared expense groups ("Spaces"), group member IDs, split calculations, and settlement status.
+- **Accounts & Net Worth:** Account labels, account type, user-entered balances and protected reserve amounts used to calculate net worth and Safe-to-Spend. Pockit does not connect to or authenticate with the named financial institution.
+- **Coins & Payment Reminders:** Reward balances, single-use reward receipts, selected reminder tone, reminder recipient and cooldown timestamps. Reminder text and amount are delivered to the connected recipient through Pockit notifications.
 - *Important note:* Pockit is a manual and collaborative expense tracking utility. We do **not** read your personal SMS messages, access your bank accounts, or store credit/debit card numbers or bank credentials.
 
 ### C. Device & Technical Information

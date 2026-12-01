@@ -130,7 +130,7 @@ internal fun UnifiedFriendsOverview(
     val totalGet = remember(allBalances) { Money.sum(allBalances.filter { it > 0 }) }
     val totalGive = remember(allBalances) { Money.sum(allBalances.filter { it < 0 }.map { it.absoluteValue }) }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFFFFFAF8))) {
+    Box(Modifier.fillMaxSize().background(Color.Transparent)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 34.dp),

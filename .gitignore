@@ -10,6 +10,8 @@
 /.idea/deviceManager.xml
 /.idea/deploymentTargetSelector.xml
 .DS_Store
+.codex-attachments/
+.kotlin/
 /build
 /captures
 /artifacts

@@ -89,7 +89,7 @@ fun AppLockScreen(
                     modifier = Modifier
                         .size(80.dp)
                         .clip(CircleShape)
-                        .background(com.invatech.pockit.ui.theme.PockitOrange),
+                        .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -126,8 +126,8 @@ fun AppLockScreen(
                 onClick = onUnlockRequest,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = com.invatech.pockit.ui.theme.PockitOrange,
-                    contentColor = com.invatech.pockit.ui.theme.PockitBackground
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .height(54.dp)

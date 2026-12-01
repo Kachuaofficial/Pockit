@@ -32,6 +32,7 @@ class PockitApplication : Application() {
         com.invatech.pockit.data.notification.UpiNotificationManager.init(this)
         com.invatech.pockit.data.notification.PockitEngagementNotificationManager.init(this)
         com.invatech.pockit.data.notification.SubscriptionReminderWorker.schedule(this)
+        com.invatech.pockit.data.notification.EmiReminderWorker.schedule(this)
     }
 
     companion object {
