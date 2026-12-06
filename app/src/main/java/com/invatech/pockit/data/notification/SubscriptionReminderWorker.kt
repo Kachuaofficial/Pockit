@@ -28,25 +28,25 @@ class SubscriptionReminderWorker(
             repository.syncFromFirebase()
             val subscriptions = repository.getAllSubscriptions().filter { it.isActive }
             for (sub in subscriptions) {
-                val daysUntil = repository.getDaysUntilNextDue(sub.dueDayOfMonth)
-                val amountRupees = sub.amountPaise / 100
+                val daysUntil = repository.daysUntilDue(sub)
+                val amountText = com.invatech.pockit.domain.Money.format(sub.amountPaise)
 
                 if (daysUntil == 0) {
                     NotificationHelper.showAndStoreNotification(
                         context = applicationContext,
                         title = "🔔 Today: ${sub.title} Due!",
-                        body = "₹$amountRupees for ${sub.title} is due today via ${sub.paymentMethod}. Keep funds ready!",
+                        body = "$amountText for ${sub.title} is due today via ${sub.paymentMethod}. Keep funds ready!",
                         type = "subscription",
-                        extraData = mapOf("navigate_to" to "planner"),
+                        extraData = mapOf("navigate_to" to "bills"),
                         stableId = "subscription_${sub.id}_today".hashCode()
                     )
-                } else if (daysUntil <= sub.reminderDaysBefore) {
+                } else if (daysUntil in 1..sub.reminderDaysBefore) {
                     NotificationHelper.showAndStoreNotification(
                         context = applicationContext,
                         title = "⏰ Upcoming: ${sub.title} in $daysUntil day${if (daysUntil > 1) "s" else ""}",
-                        body = "₹$amountRupees is due on day ${sub.dueDayOfMonth}. Plan ahead and stay stress-free.",
+                        body = "$amountText is due soon. Plan ahead and stay stress-free.",
                         type = "subscription",
-                        extraData = mapOf("navigate_to" to "planner"),
+                        extraData = mapOf("navigate_to" to "bills"),
                         stableId = "subscription_${sub.id}_$daysUntil".hashCode()
                     )
                 }

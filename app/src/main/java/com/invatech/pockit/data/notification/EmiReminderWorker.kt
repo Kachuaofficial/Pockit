@@ -23,7 +23,7 @@ class EmiReminderWorker(appContext: Context, params: WorkerParameters) : Corouti
             val days = ceil((due - now) / 86_400_000.0).toInt()
             val reminderDays = loan.reminderDaysCsv.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
             if (days in reminderDays || days < 0) {
-                val amount = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("en-IN")).apply { maximumFractionDigits = 0 }.format(loan.monthlyEmiPaise / 100.0)
+                val amount = com.invatech.pockit.domain.Money.format(loan.monthlyEmiPaise)
                 val body = when (days) {
                     7 -> "Your ${loan.name} EMI is due next week."
                     3 -> "Keep $amount ready for your upcoming ${loan.name} EMI."

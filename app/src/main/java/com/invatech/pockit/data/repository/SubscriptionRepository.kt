@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import java.util.Calendar
+import com.invatech.pockit.domain.BillCycle
+import com.invatech.pockit.domain.BillSchedule
 
 class SubscriptionRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
@@ -78,6 +79,8 @@ class SubscriptionRepository(
                 "paymentMethod" to subscription.paymentMethod,
                 "notes" to subscription.notes,
                 "isActive" to subscription.isActive,
+                "nextDueMillis" to subscription.nextDueMillis,
+                "createdAtMillis" to subscription.createdAtMillis,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             subscriptionsCollection(uid).document(subscription.id)
@@ -122,6 +125,8 @@ class SubscriptionRepository(
                 val paymentMethod = doc.getString("paymentMethod") ?: "Auto-debit / UPI"
                 val notes = doc.getString("notes") ?: ""
                 val isActive = doc.getBoolean("isActive") ?: true
+                val nextDueMillis = doc.getLong("nextDueMillis") ?: 0L
+                val createdAtMillis = doc.getLong("createdAtMillis") ?: System.currentTimeMillis()
 
                 SubscriptionEntity(
                     id = doc.id,
@@ -133,7 +138,9 @@ class SubscriptionRepository(
                     reminderDaysBefore = reminderDays,
                     paymentMethod = paymentMethod,
                     notes = notes,
-                    isActive = isActive
+                    isActive = isActive,
+                    createdAtMillis = createdAtMillis,
+                    nextDueMillis = nextDueMillis
                 )
             }
             localDao?.replaceCloudSnapshot(remoteList)
@@ -141,36 +148,16 @@ class SubscriptionRepository(
         } catch (e: Exception) { syncError.value = "Cloud sync failed: ${e.message}" }
     }
 
-    /**
-     * Calculates the normalized monthly outflow for all active recurring commitments.
-     */
-    fun calculateMonthlyTotalPaise(subscriptions: List<SubscriptionEntity>): Long {
-        return subscriptions.filter { it.isActive }.sumOf { sub ->
-            when (sub.billingCycle.uppercase()) {
-                "MONTHLY" -> sub.amountPaise
-                "YEARLY" -> sub.amountPaise / 12
-                "QUARTERLY" -> sub.amountPaise / 3
-                "WEEKLY" -> sub.amountPaise * 4
-                else -> sub.amountPaise
-            }
-        }
-    }
+    /** Normalised monthly outflow for all active recurring commitments (see [BillSchedule.monthlyPaise]). */
+    fun calculateMonthlyTotalPaise(subscriptions: List<SubscriptionEntity>): Long =
+        com.invatech.pockit.domain.Money.sum(subscriptions.filter { it.isActive }.map {
+            BillSchedule.monthlyPaise(it.amountPaise, BillCycle.of(it.billingCycle))
+        })
 
-    /**
-     * Calculates days remaining until the next due day for a given day-of-month.
-     */
-    fun getDaysUntilNextDue(dueDayOfMonth: Int): Int {
-        val today = Calendar.getInstance()
-        val currentDay = today.get(Calendar.DAY_OF_MONTH)
-        val maxDaysInCurrentMonth = today.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val targetDay = dueDayOfMonth.coerceIn(1, maxDaysInCurrentMonth)
+    /** Next unpaid due date of [subscription] (stored anchor, else derived from its due day). */
+    fun dueMillis(subscription: SubscriptionEntity): Long =
+        BillSchedule.dueMillis(subscription.nextDueMillis, BillCycle.of(subscription.billingCycle), subscription.dueDayOfMonth)
 
-        return if (targetDay >= currentDay) {
-            targetDay - currentDay
-        } else {
-            // Next month
-            val daysLeftInThisMonth = maxDaysInCurrentMonth - currentDay
-            daysLeftInThisMonth + dueDayOfMonth
-        }
-    }
+    /** Days until [subscription]'s next unpaid due date; negative when overdue. */
+    fun daysUntilDue(subscription: SubscriptionEntity): Int = BillSchedule.daysUntil(dueMillis(subscription))
 }
