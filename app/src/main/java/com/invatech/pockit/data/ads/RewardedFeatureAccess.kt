@@ -7,9 +7,12 @@ import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError
 import com.google.android.libraries.ads.mobile.sdk.rewarded.OnUserEarnedRewardListener
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAd
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.rewardedinterstitial.RewardedInterstitialAd
 import com.google.android.libraries.ads.mobile.sdk.rewardedinterstitial.RewardedInterstitialAdEventCallback
 import com.invatech.pockit.PockitApplication
+import com.invatech.pockit.data.billing.ProSubscriptionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -34,7 +37,8 @@ object RewardedFeatureAccess {
     private val prefs get() = PockitApplication.instance.getSharedPreferences("rewarded_feature_access", 0)
 
     fun expiresAt(feature: RewardedFeature): Long = prefs.getLong(feature.name, 0L)
-    fun isUnlocked(feature: RewardedFeature, now: Long = System.currentTimeMillis()): Boolean = expiresAt(feature) > now
+    fun isUnlocked(feature: RewardedFeature, now: Long = System.currentTimeMillis()): Boolean =
+        ProSubscriptionManager.state.value.isPro == true || expiresAt(feature) > now
 
     fun unlock(feature: RewardedFeature) {
         val now = System.currentTimeMillis()
@@ -48,18 +52,18 @@ class RewardedFeatureController {
     private val mutable = MutableStateFlow(RewardedUnlockState())
     val state = mutable.asStateFlow()
     private val main = Handler(Looper.getMainLooper())
-    private var ad: RewardedInterstitialAd? = null
+    private var ad: RewardedAd? = null
     private var loadedAt = 0L
     private var closed = false
 
     fun load() {
-        if (closed || mutable.value.loading || mutable.value.showing || ad != null ||
+        if (closed || ProSubscriptionManager.state.value.isPro == true || mutable.value.loading || mutable.value.showing || ad != null ||
             !AdManager.adsReady.value || !com.invatech.pockit.data.network.NetworkMonitor.online.value) return
         mutable.value = RewardedUnlockState(loading = true)
-        RewardedInterstitialAd.load(
+        RewardedAd.load(
             AdRequest.Builder(AdConfig.REWARDED_AD_UNIT_ID).build(),
-            object : AdLoadCallback<RewardedInterstitialAd> {
-                override fun onAdLoaded(ad: RewardedInterstitialAd) {
+            object : AdLoadCallback<RewardedAd> {
+                override fun onAdLoaded(ad: RewardedAd) {
                     main.post {
                         if (closed) ad.destroy() else {
                             this@RewardedFeatureController.ad = ad
@@ -87,7 +91,7 @@ class RewardedFeatureController {
             value.destroy(); ad = null; load(); return
         }
         mutable.value = RewardedUnlockState(showing = true)
-        value.adEventCallback = object : RewardedInterstitialAdEventCallback {
+        value.adEventCallback = object : RewardedAdEventCallback {
             override fun onAdDismissedFullScreenContent() {
                 main.post {
                     value.destroy(); ad = null

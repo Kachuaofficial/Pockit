@@ -1,55 +1,77 @@
 package com.invatech.pockit.ui.commerce
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
+/*
+ * Pockit Store (redesigned 2026-12-06): charcoal coin/XP hero, plum Pockit Pro banner (opens
+ * ProPaywallDialog), then grouped white lists: Play and personalise (spin, themes), Earn coins and
+ * Free unlocks with compact pill actions. A focused feature/widget keeps its full card on top.
+ * Coin and XP balance, entry points to the daily spin wheel and the Themes screen,
+ * the +200 coin rewarded ad, the one-time home-screen widget unlock, and features unlocked for 24
+ * hours by watching a rewarded ad. Coins, spins, themes and the widget unlock are server-owned
+ * (GamificationViewModel, WIDGET_UNLOCK placement); 24-hour feature access is local
+ * (RewardedFeatureAccess).
+ */
+
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.invatech.pockit.data.ads.*
+import com.invatech.pockit.data.gamification.RewardPlacement
+import com.invatech.pockit.data.gamification.StoreTheme
+import com.invatech.pockit.data.billing.ProSubscriptionManager
+import com.invatech.pockit.ui.common.design.ErrorState
+import com.invatech.pockit.ui.common.design.PockitPushedScreen
+import com.invatech.pockit.ui.common.design.PockitGroupLabel
+import com.invatech.pockit.ui.common.design.PockitIconTile
+import com.invatech.pockit.ui.common.design.PockitListDivider
+import com.invatech.pockit.ui.common.design.PockitListGroup
+import com.invatech.pockit.ui.common.design.PockitListRow
+import com.invatech.pockit.ui.common.mascot.Momo
+import com.invatech.pockit.ui.common.mascot.MomoMood
 import com.invatech.pockit.ui.common.rememberOnline
-import com.invatech.pockit.ui.finance.PageHeading
 import com.invatech.pockit.ui.home.GamificationViewModel
-import com.invatech.pockit.ui.home.components.CinematicCard
 import com.invatech.pockit.ui.theme.*
 import java.text.DateFormat
+import kotlinx.coroutines.launch
 import java.util.Date
-import kotlin.math.cos
-import kotlin.math.sin
 
+/**
+ * Store screen. [onOpenSpin] / [onOpenThemes] are null when shown as the focused feature dialog,
+ * which hides those entry cards. [focusWidget] (opened from a locked home-screen widget) moves the
+ * widget unlock card to the top and highlights it.
+ */
 @Composable
 fun PerksScreen(
     onBack: () -> Unit,
     focus: RewardedFeature? = null,
+    onOpenSpin: (() -> Unit)? = null,
+    onOpenThemes: (() -> Unit)? = null,
+    focusWidget: Boolean = false,
     gamificationViewModel: GamificationViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -62,298 +84,485 @@ fun PerksScreen(
     val online = rememberOnline()
     val accessVersion by RewardedFeatureAccess.updates.collectAsState()
     val gamification by gamificationViewModel.uiState.collectAsState()
+    val activeTheme by ThemeSettings.storeTheme.collectAsState()
+    val proState by ProSubscriptionManager.state.collectAsState()
 
     DisposableEffect(controller, coinController) { onDispose { controller.close(); coinController.close() } }
-    LaunchedEffect(adsReady, online) { if (adsReady && online) { controller.load(); coinController.load() } }
+    LaunchedEffect(adsReady, online, proState.isPro) {
+        if (adsReady && online) {
+            if (proState.isPro != true) controller.load()
+            coinController.load()
+        }
+    }
+    LaunchedEffect(Unit) { ProSubscriptionManager.initialize(context) }
+    val scope = rememberCoroutineScope()
+    val pinSupported = remember(context) {
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            android.appwidget.AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+    }
+    val widgetUnlocked = gamification.progress.widgetUnlocked
+    val onWatchWidget: () -> Unit = {
+        if (coinAd.ready && activity != null) {
+            gamificationViewModel.prepareAd(RewardPlacement.WIDGET_UNLOCK) { sessionId ->
+                coinController.show(activity) { gamificationViewModel.claimCoinAd(sessionId) }
+            }
+        } else coinController.load()
+    }
+    val onPinWidget: () -> Unit = {
+        scope.launch {
+            runCatching {
+                androidx.glance.appwidget.GlanceAppWidgetManager(context)
+                    .requestPinGlanceAppWidget(com.invatech.pockit.glance.PockitWidgetReceiver::class.java)
+            }
+        }
+    }
+    val widgetCard: @Composable (Boolean) -> Unit = { highlighted ->
+        WidgetUnlockCard(
+            unlocked = widgetUnlocked,
+            checking = gamification.loading || !gamification.progress.synced,
+            highlighted = highlighted,
+            adState = coinAd,
+            enabled = online && adsReady && !gamification.actionInProgress && !coinAd.loading && !coinAd.showing,
+            pinSupported = pinSupported,
+            onWatch = onWatchWidget,
+            onPin = onPinWidget
+        )
+    }
+    LaunchedEffect(coinAd.showing) {
+        if (!coinAd.showing && !gamification.actionInProgress && gamification.pendingAdSessionId != null) gamificationViewModel.cancelPendingAd()
+    }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            PageHeading("Pockit Store", "Your rewards and optional feature access, together.", onBack)
-        }
-        item {
-            PockitCoinBalance(
-                coins = gamification.progress.coins,
-                loading = gamification.loading
-            )
-        }
-        item {
-            CoinEarningCard(
-                busy = gamification.actionInProgress,
-                adState = coinAd,
-                adsReady = adsReady,
-                online = online,
-                rewardMessage = gamification.rewardMessage,
-                spinReward = gamification.lastSpinReward,
-                onSpin = gamificationViewModel::spinWheel,
-                onWatchAd = {
-                    if (coinAd.ready && activity != null) {
-                        gamificationViewModel.prepareCoinAd { sessionId ->
-                            coinController.show(activity) { gamificationViewModel.claimCoinAd(sessionId) }
+    var showPaywall by rememberSaveable { mutableStateOf(false) }
+    val isPro = proState.isPro == true
+    val adBusy = ad.loading || ad.showing
+    val featureEnabled = online && adsReady && !adBusy
+
+    PockitPushedScreen(title = "Store", subtitle = "Coins, themes and free unlocks", onBack = onBack) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = PockitSpacing.screen, end = PockitSpacing.screen, bottom = PockitSpacing.xxxl, top = PockitSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(PockitSpacing.md)
+        ) {
+            item(key = "balance") {
+                StoreBalanceHeader(
+                    coins = gamification.progress.coins,
+                    xp = gamification.progress.xp,
+                    loading = gamification.loading
+                )
+            }
+            if (!online) item(key = "offline") {
+                ErrorState("You're offline. Coins, spins and ads need an internet connection; your saved records still work.")
+            }
+            gamification.errorMessage?.let { message ->
+                item(key = "error") { ErrorState(message, onRetry = if (gamification.progress.synced) null else gamificationViewModel::retry) }
+            }
+            gamification.rewardMessage?.let { message -> item(key = "reward") { RewardBanner(message) } }
+            ad.error?.let { message -> item(key = "ad-error") { ErrorState(message, onRetry = controller::load) } }
+            ad.message?.let { message -> item(key = "ad-message") { RewardBanner(message) } }
+
+            // Opened for one feature (locked widget or feature dialog): its full card comes first.
+            if (focusWidget) item(key = "focus-widget") { widgetCard(true) }
+            focus?.let { feature ->
+                item(key = "focus-${feature.name}") {
+                    val expiry = remember(accessVersion, feature) { RewardedFeatureAccess.expiresAt(feature) }
+                    val unlocked = remember(accessVersion, feature) { RewardedFeatureAccess.isUnlocked(feature) }
+                    FeatureUnlockCard(
+                        feature = feature, unlocked = unlocked, expiry = expiry, highlighted = true, adState = ad,
+                        enabled = featureEnabled,
+                        onWatch = { if (ad.ready && activity != null) controller.show(activity, feature) else controller.load() }
+                    )
+                }
+            }
+
+            item(key = "pockit-pro") { ProBanner(proState, onClick = { showPaywall = true }) }
+
+            if (onOpenSpin != null || onOpenThemes != null) {
+                item(key = "play-label") { PockitGroupLabel("Play and personalise") }
+                item(key = "play") {
+                    PockitListGroup {
+                        if (onOpenSpin != null) {
+                            val remaining = rememberServerCountdown(gamification.progress.spinNextAtMillis)
+                            val ready = !gamification.loading && remaining == 0L
+                            PockitListRow(
+                                label = "Daily Lucky Spin",
+                                description = when {
+                                    gamification.loading -> "Checking your spin…"
+                                    remaining > 0 -> "Next free spin in ${formatCountdown(remaining)}"
+                                    else -> "Win up to 250 coins"
+                                },
+                                icon = Icons.Outlined.Casino,
+                                onClick = onOpenSpin,
+                                trailing = { StoreRowChevron(badge = if (ready) "Ready" else null) }
+                            )
                         }
-                    } else coinController.load()
-                }
-            )
-        }
-        gamification.errorMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
-        item {
-            Surface(
-                color = PastelLilac,
-                shape = RoundedCornerShape(28.dp),
-                border = BorderStroke(1.dp, PockitPurple.copy(alpha = .2f))
-            ) {
-                Row(
-                    Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(color = PastelYellow, shape = RoundedCornerShape(18.dp)) {
-                        Icon(Icons.Rounded.AutoAwesome, null, Modifier.padding(12.dp).size(28.dp), tint = PockitPurple)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Ad-supported access", style = MaterialTheme.typography.titleLarge)
-                        Text("No subscription is required. Access begins after the rewarded ad is completed.", color = PockitSecondaryText)
+                        if (onOpenSpin != null && onOpenThemes != null) PockitListDivider()
+                        if (onOpenThemes != null) {
+                            val owned = gamification.progress.unlockedThemes.count { it != StoreTheme.SUNSHINE.name } + 1
+                            PockitListRow(
+                                label = "Themes",
+                                description = "${StoreTheme.fromId(activeTheme).title} active · $owned of ${StoreTheme.entries.size} unlocked",
+                                icon = Icons.Outlined.ColorLens,
+                                onClick = onOpenThemes,
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.xs)) {
+                                        ThemeSwatchRow(limit = 4)
+                                        StoreRowChevron(badge = null)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
-        }
-        if (!online) item {
-            CinematicCard {
-                Text("You’re offline", style = MaterialTheme.typography.titleLarge)
-                Text("An internet connection is required to load ads. Core tracking and saved records remain available offline.", color = PockitSecondaryText)
-            }
-        }
-        items(RewardedFeature.entries.sortedBy { if (it == focus) 0 else 1 }, key = { it.name }) { feature ->
-            val expiry = remember(accessVersion, feature) { RewardedFeatureAccess.expiresAt(feature) }
-            val unlocked = remember(accessVersion, feature) { RewardedFeatureAccess.isUnlocked(feature) }
-            CinematicCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(
-                        if (unlocked) Icons.Rounded.CheckCircle else Icons.Rounded.PlayCircle,
-                        null,
-                        Modifier.size(28.dp),
-                        tint = if (unlocked) PockitGreen else PockitOrangeDeep
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(feature.title, style = MaterialTheme.typography.titleLarge)
-                        Text(if (unlocked) "Active until ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(expiry))}" else "Access duration: 24 hours", color = if (unlocked) PockitGreen else PockitPurple)
+
+            item(key = "earn-label") { PockitGroupLabel("Earn coins") }
+            item(key = "earn") {
+                PockitListGroup {
+                    StoreActionRow(
+                        icon = Icons.Outlined.PlayCircle,
+                        title = "Watch an ad, get 200 coins",
+                        detail = coinAd.error ?: "Up to 5 times a day",
+                        detailColor = if (coinAd.error != null) PockitColors.danger else PockitColors.textMuted,
+                        highlightIcon = true
+                    ) {
+                        StoreActionPill(
+                            label = when {
+                                coinAd.showing -> "Playing"
+                                coinAd.loading -> "Loading"
+                                else -> "+200"
+                            },
+                            enabled = online && adsReady && !gamification.actionInProgress && !coinAd.loading && !coinAd.showing,
+                            onClick = {
+                                if (coinAd.ready && activity != null) {
+                                    gamificationViewModel.prepareCoinAd { sessionId ->
+                                        coinController.show(activity) { gamificationViewModel.claimCoinAd(sessionId) }
+                                    }
+                                } else coinController.load()
+                            }
+                        )
                     }
                 }
-                Text(feature.description, color = PockitSecondaryText)
-                Button(
-                    onClick = {
-                        if (ad.ready && activity != null) controller.show(activity, feature) else controller.load()
-                    },
-                    enabled = online && adsReady && !ad.loading && !ad.showing,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(when {
-                        ad.showing -> "Ad in progress…"
-                        ad.loading -> "Loading ad…"
-                        ad.ready -> if (unlocked) "Watch ad · extend by 24 hours" else "Watch ad · unlock for 24 hours"
-                        !adsReady -> "Rewarded ads unavailable"
-                        else -> "Load rewarded ad"
-                    })
+            }
+
+            val listFeatures = RewardedFeature.entries.filter { it != focus }
+            val listWidget = !focusWidget && onOpenSpin != null
+            if (listWidget || listFeatures.isNotEmpty()) {
+                item(key = "unlock-label") { PockitGroupLabel(if (isPro) "Unlocks" else "Free unlocks") }
+                item(key = "unlocks") {
+                    PockitListGroup {
+                        if (listWidget) {
+                            val checking = gamification.loading || !gamification.progress.synced
+                            StoreActionRow(
+                                icon = Icons.Outlined.Widgets,
+                                title = "Home-screen widget",
+                                detail = when {
+                                    checking -> "Checking…"
+                                    widgetUnlocked -> "Unlocked · balance and quick add on your home screen"
+                                    else -> "Watch one ad · unlock forever"
+                                },
+                                detailColor = if (widgetUnlocked && !checking) PockitColors.success else PockitColors.textMuted
+                            ) {
+                                when {
+                                    checking -> Unit
+                                    widgetUnlocked && pinSupported -> StoreActionPill("Add", enabled = true, filled = false, onClick = onPinWidget)
+                                    widgetUnlocked -> Icon(Icons.Outlined.CheckCircle, "Unlocked", tint = PockitColors.success)
+                                    else -> StoreActionPill(
+                                        label = if (coinAd.loading || coinAd.showing) "Loading" else "Unlock",
+                                        enabled = online && adsReady && !gamification.actionInProgress && !coinAd.loading && !coinAd.showing,
+                                        onClick = onWatchWidget
+                                    )
+                                }
+                            }
+                        }
+                        listFeatures.forEachIndexed { index, feature ->
+                            if (listWidget || index > 0) PockitListDivider()
+                            val expiry = remember(accessVersion, feature) { RewardedFeatureAccess.expiresAt(feature) }
+                            val unlocked = remember(accessVersion, feature) { RewardedFeatureAccess.isUnlocked(feature) }
+                            StoreActionRow(
+                                icon = when (feature) {
+                                    RewardedFeature.RECEIPT_SCAN -> Icons.Outlined.DocumentScanner
+                                    RewardedFeature.ADVANCED_REPORTS -> Icons.Outlined.Analytics
+                                },
+                                title = feature.title,
+                                detail = when {
+                                    isPro -> "Included with Pro"
+                                    unlocked -> "Active till ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(expiry))}"
+                                    else -> "Watch an ad · 24 hours"
+                                },
+                                detailColor = if (isPro || unlocked) PockitColors.success else PockitColors.textMuted
+                            ) {
+                                if (isPro) Icon(Icons.Outlined.CheckCircle, "Included", tint = PockitColors.success)
+                                else StoreActionPill(
+                                    label = if (adBusy) "Loading" else if (unlocked) "Extend" else "Unlock",
+                                    enabled = featureEnabled,
+                                    filled = !unlocked,
+                                    onClick = { if (ad.ready && activity != null) controller.show(activity, feature) else controller.load() }
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
-        ad.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
-        ad.message?.let { message -> item { Text(message, color = PockitGreen, style = MaterialTheme.typography.titleMedium) } }
-        item {
-            Text(
-                "Rewarded ads are optional. Closing an ad before completion does not unlock access. Banner and native ads support the free app.",
-                color = PockitMutedText,
-                style = MaterialTheme.typography.bodySmall
-            )
+            item(key = "footnote") {
+                Text(
+                    "Rewarded ads are optional and closing one early gives no reward. Coins have no cash value.",
+                    color = PockitColors.textSubtle,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = PockitSpacing.sm)
+                )
+            }
         }
     }
+    if (showPaywall) ProPaywallDialog(onDismiss = { showPaywall = false })
 }
 
+/** Compact Pockit Pro entry on a plum card; opens the paywall. */
 @Composable
-private fun PockitCoinBalance(coins: Long, loading: Boolean) {
-    val palette = LocalFestivalTheme.current.palette
-    Surface(
-        color = palette.primary,
-        contentColor = Color.White,
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 3.dp
-    ) {
+private fun ProBanner(state: com.invatech.pockit.data.billing.ProBillingState, onClick: () -> Unit) {
+    val isPro = state.isPro == true
+    Surface(onClick = onClick, shape = PockitRadius.cardShape, color = PockitColors.plum, contentColor = PockitColors.onPlum) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            Modifier.fillMaxWidth().padding(start = PockitSpacing.md, end = PockitSpacing.lg, top = PockitSpacing.md, bottom = PockitSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)
         ) {
-            Surface(
-                color = palette.accent,
-                contentColor = palette.text,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.MonetizationOn,
-                    contentDescription = null,
-                    modifier = Modifier.padding(12.dp).size(30.dp)
+            Momo(Modifier.size(56.dp), mood = if (isPro) MomoMood.EXCITED else MomoMood.HAPPY, interactive = false, contentDescription = "Momo")
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (isPro) "Pockit Pro is active" else "Pockit Pro", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = PockitColors.onPlum)
+                Text(
+                    when {
+                        isPro -> "No ads. Every report and tool unlocked."
+                        state.checking -> "Checking your plan…"
+                        else -> "No ads · advanced reports · CSV export"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PockitColors.onPlumMuted
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Your Pockit Coins", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = .82f))
-                if (loading) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(.52f).padding(top = 8.dp),
-                        color = palette.accent,
-                        trackColor = Color.White.copy(alpha = .18f)
-                    )
-                } else {
-                    Text(coins.toString(), style = MaterialTheme.typography.headlineLarge)
+            if (isPro) Icon(Icons.Outlined.CheckCircle, null, tint = PockitColors.primary)
+            else Surface(shape = PockitRadius.pillShape, color = PockitColors.primary, contentColor = PockitColors.onPrimary) {
+                Text(
+                    "See plans",
+                    Modifier.padding(horizontal = PockitSpacing.md, vertical = PockitSpacing.sm),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+/** One row inside a Store [PockitListGroup]: icon tile, title, one line of detail and a compact action. */
+@Composable
+private fun StoreActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String,
+    detailColor: androidx.compose.ui.graphics.Color,
+    highlightIcon: Boolean = false,
+    action: @Composable () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = PockitSpacing.lg, vertical = PockitSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)
+    ) {
+        if (highlightIcon) PockitIconTile(icon, size = 40.dp, container = PockitColors.primary, tint = PockitColors.onPrimary)
+        else PockitIconTile(icon, size = 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = PockitColors.text)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = detailColor)
+        }
+        action()
+    }
+}
+
+/** Small pill button for Store rows (yellow when [filled], outlined otherwise). */
+@Composable
+private fun StoreActionPill(label: String, enabled: Boolean, onClick: () -> Unit, filled: Boolean = true) {
+    val padding = PaddingValues(horizontal = PockitSpacing.lg, vertical = PockitSpacing.xs)
+    if (filled) Button(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = Modifier.heightIn(min = 36.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    } else OutlinedButton(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = Modifier.heightIn(min = 36.dp), colors = pockitOutlinedButtonColors()) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StoreRowChevron(badge: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.xs)) {
+        if (badge != null) StatusBadge(badge, PockitColors.primary, PockitColors.onPrimary)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PockitColors.textMuted)
+    }
+}
+
+@Composable
+private fun RewardBanner(message: String) {
+    Surface(shape = PockitRadius.cardShape, color = PockitColors.successSoft) {
+        Row(Modifier.fillMaxWidth().padding(PockitSpacing.lg), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, null, tint = PockitColors.success)
+            Spacer(Modifier.width(PockitSpacing.md))
+            Text(message, style = MaterialTheme.typography.titleSmall, color = PockitColors.text)
+        }
+    }
+}
+
+/** Mini swatches of every Store theme's primary colour. */
+@Composable
+private fun ThemeSwatchRow(limit: Int = StoreTheme.entries.size) {
+    val dark = PockitColors.isDark
+    val border = PockitColors.surface
+    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+        StoreTheme.entries.take(limit).forEach { theme ->
+            val color = pockitThemeSwatch(theme.name, dark)
+            Box(
+                Modifier.size(20.dp)
+                    .background(border, CircleShape)
+                    .padding(2.dp)
+                    .background(color, CircleShape)
+            )
+        }
+    }
+}
+
+/** One-time, server-recorded unlock of the home-screen widget, then a shortcut to place it. */
+@Composable
+private fun WidgetUnlockCard(
+    unlocked: Boolean,
+    checking: Boolean,
+    highlighted: Boolean,
+    adState: RewardedUnlockState,
+    enabled: Boolean,
+    pinSupported: Boolean,
+    onWatch: () -> Unit,
+    onPin: () -> Unit
+) {
+    Surface(
+        shape = PockitRadius.cardShape,
+        color = PockitColors.surface,
+        border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) PockitColors.primary else PockitColors.border)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(PockitSpacing.lg), verticalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+                StoreIconTile(
+                    Icons.Outlined.Widgets,
+                    if (unlocked) PockitColors.successSoft else PockitColors.primarySoft,
+                    if (unlocked) PockitColors.success else PockitColors.onPrimarySoft
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PockitSpacing.xxs)) {
+                    Text("Home-screen widget", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    when {
+                        checking -> Text("Checking…", style = MaterialTheme.typography.labelMedium, color = PockitColors.textMuted)
+                        unlocked -> StatusBadge("Unlocked", PockitColors.successSoft, PockitColors.success, Icons.Outlined.LockOpen)
+                        else -> StatusBadge("Locked", PockitColors.elevated, PockitColors.textMuted, Icons.Outlined.Lock)
+                    }
                 }
-                Text("Synced with your rewards", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .74f))
+            }
+            Text(
+                if (unlocked) "Your balance, safe-to-spend today and one-tap Add expense or income, right on your home screen."
+                else "Balance, safe-to-spend today and one-tap Add expense or income on your home screen. Watch one ad to unlock it for good.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PockitColors.textMuted
+            )
+            when {
+                checking -> Unit
+                unlocked && pinSupported -> OutlinedButton(
+                    onClick = onPin,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = PockitIconSize.touchTarget),
+                    colors = pockitOutlinedButtonColors()
+                ) { Text("Add to home screen", fontWeight = FontWeight.Bold) }
+                unlocked -> Text(
+                    "Long-press your home screen, tap Widgets and pick Pockit.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PockitColors.success
+                )
+                else -> {
+                    Button(onClick = onWatch, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = PockitIconSize.touchTarget)) {
+                        Icon(Icons.Outlined.PlayCircle, null, Modifier.size(PockitIconSize.md))
+                        Spacer(Modifier.width(PockitSpacing.sm))
+                        Text(
+                            when {
+                                adState.showing -> "Ad playing…"
+                                adState.loading -> "Loading ad…"
+                                adState.ready -> "Watch ad · unlock forever"
+                                else -> "Load rewarded ad"
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (adState.error != null) Text(
+                        "No ad is available right now, so nothing was unlocked. Tap the button to try again in a moment.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PockitColors.danger
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CoinEarningCard(
-    busy: Boolean,
+private fun FeatureUnlockCard(
+    feature: RewardedFeature,
+    unlocked: Boolean,
+    expiry: Long,
+    highlighted: Boolean,
     adState: RewardedUnlockState,
-    adsReady: Boolean,
-    online: Boolean,
-    rewardMessage: String?,
-    spinReward: Int?,
-    onSpin: () -> Unit,
-    onWatchAd: () -> Unit
+    enabled: Boolean,
+    onWatch: () -> Unit
 ) {
-    val palette = LocalFestivalTheme.current.palette
-    var spinRequest by remember { mutableIntStateOf(0) }
-    val rotation = remember { Animatable(0f) }
-    var landedReward by remember { mutableStateOf<Int?>(null) }
-    val wheelPrizes = remember { listOf(20, 35, 50, 100, 200, 50, 35, 100) }
-    LaunchedEffect(spinRequest, busy, spinReward) {
-        if (spinRequest == 0) return@LaunchedEffect
-        if (busy && spinReward == null) {
-            while (true) {
-                rotation.animateTo(rotation.value + 360f, tween(650, easing = LinearEasing))
-            }
-        } else if (spinReward != null) {
-            val index = wheelPrizes.indexOf(spinReward).coerceAtLeast(0)
-            val segment = 360f / wheelPrizes.size
-            val desired = ((-(index * segment + segment / 2f)) % 360f + 360f) % 360f
-            val current = ((rotation.value % 360f) + 360f) % 360f
-            val delta = (desired - current + 360f) % 360f
-            rotation.animateTo(
-                targetValue = rotation.value + 1_080f + delta,
-                animationSpec = tween(durationMillis = 2200, easing = FastOutSlowInEasing)
-            )
-            landedReward = spinReward
-        }
+    val icon = when (feature) {
+        RewardedFeature.RECEIPT_SCAN -> Icons.Outlined.DocumentScanner
+        RewardedFeature.ADVANCED_REPORTS -> Icons.Outlined.Analytics
     }
     Surface(
-        color = palette.secondarySoft,
-        shape = RoundedCornerShape(30.dp),
-        border = BorderStroke(1.dp, palette.secondary.copy(alpha = .18f))
+        shape = PockitRadius.cardShape,
+        color = PockitColors.surface,
+        border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) PockitColors.primary else PockitColors.border)
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Casino, null, tint = palette.secondary, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Daily Lucky Spin", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
-                    Text("One free spin every day · win up to 200 coins", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                }
-            }
-
-            DailyCoinWheel(rotation = rotation.value)
-
-            Button(
-                onClick = { landedReward = null; spinRequest++; onSpin() },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Rounded.Casino, null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (busy) "Wheel spinning…" else "SPIN NOW", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
-            }
-
-            val visibleReward = landedReward?.let { "You won $it Pockit Coins!" }
-                ?: rewardMessage?.takeIf { spinReward == null }
-            visibleReward?.let {
-                Surface(color = PockitGreen.copy(alpha = .12f), shape = RoundedCornerShape(16.dp)) {
-                    Text(it, Modifier.fillMaxWidth().padding(12.dp), color = PockitGreen, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-
-            HorizontalDivider(color = palette.secondary.copy(alpha = .14f))
-            Text("Need exactly 200 coins?", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Text("Complete one rewarded ad and get 200 coins.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-            OutlinedButton(
-                onClick = onWatchAd,
-                enabled = online && adsReady && !busy && !adState.loading && !adState.showing,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.PlayCircle, null)
-                Spacer(Modifier.width(8.dp))
-                Text(when {
-                    adState.showing -> "Ad playing…"
-                    adState.loading -> "Loading reward…"
-                    adState.ready -> "Watch ad · get 200 coins"
-                    else -> "Load rewarded ad"
-                })
-            }
-            Text("Up to 5 ad rewards daily · Coins have no cash value", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
-        }
-    }
-}
-
-@Composable
-private fun DailyCoinWheel(rotation: Float) {
-    val prizes = listOf("20", "35", "50", "100", "200", "50", "35", "100")
-    val colors = listOf(PockitPurple, PockitOrangeDeep, PockitGreen, Color(0xFF2F80ED), Color(0xFFFFC857), Color(0xFFE76F8A), Color(0xFF5C6BC0), Color(0xFF00A896))
-    Box(Modifier.size(262.dp), contentAlignment = Alignment.Center) {
-        Canvas(
-            Modifier
-                .size(238.dp)
-                .shadow(12.dp, androidx.compose.foundation.shape.CircleShape)
-                .graphicsLayer { rotationZ = rotation }
-        ) {
-            val sweep = 360f / prizes.size
-            prizes.forEachIndexed { index, prize ->
-                drawArc(colors[index], startAngle = -90f + index * sweep, sweepAngle = sweep, useCenter = true)
-                val angle = Math.toRadians((-90.0 + index * sweep + sweep / 2).toDouble())
-                val x = center.x + cos(angle).toFloat() * size.minDimension * .34f
-                val y = center.y + sin(angle).toFloat() * size.minDimension * .34f
-                drawContext.canvas.nativeCanvas.drawText(
-                    prize,
-                    x,
-                    y + 5.sp.toPx(),
-                    android.graphics.Paint().apply {
-                        color = android.graphics.Color.WHITE
-                        textSize = 15.sp.toPx()
-                        textAlign = android.graphics.Paint.Align.CENTER
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
-                        setShadowLayer(2f, 0f, 1f, android.graphics.Color.argb(80, 0, 0, 0))
+        Column(Modifier.fillMaxWidth().padding(PockitSpacing.lg), verticalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+                StoreIconTile(
+                    icon,
+                    if (unlocked) PockitColors.successSoft else PockitColors.primarySoft,
+                    if (unlocked) PockitColors.success else PockitColors.onPrimarySoft
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PockitSpacing.xxs)) {
+                    Text(feature.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (unlocked) {
+                        StatusBadge("Unlocked", PockitColors.successSoft, PockitColors.success, Icons.Outlined.LockOpen)
+                    } else {
+                        StatusBadge("Locked", PockitColors.elevated, PockitColors.textMuted, Icons.Outlined.Lock)
                     }
+                }
+            }
+            Text(feature.description, style = MaterialTheme.typography.bodyMedium, color = PockitColors.textMuted)
+            if (unlocked) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Schedule, null, Modifier.size(PockitIconSize.sm), tint = PockitColors.success)
+                Spacer(Modifier.width(PockitSpacing.xs))
+                Text(
+                    "Active until ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(expiry))}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PockitColors.success
                 )
             }
-            drawCircle(Color.White, radius = size.minDimension * .16f)
-            drawCircle(PockitPurple, radius = size.minDimension * .105f)
-        }
-        Surface(color = Color.White, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp) {
-            Text("🪙", Modifier.padding(12.dp), fontSize = 25.sp)
-        }
-        Canvas(Modifier.align(Alignment.TopCenter).size(36.dp, 34.dp)) {
-            drawPath(Path().apply {
-                moveTo(size.width / 2, size.height)
-                lineTo(2f, 2f)
-                lineTo(size.width - 2f, 2f)
-                close()
-            }, color = Color(0xFF1F2030))
+            val label = when {
+                adState.showing -> "Ad in progress…"
+                adState.loading -> "Loading ad…"
+                adState.ready -> if (unlocked) "Watch ad · extend 24 hours" else "Watch ad · unlock for 24 hours"
+                else -> "Load rewarded ad"
+            }
+            if (unlocked) {
+                OutlinedButton(onClick = onWatch, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = pockitOutlinedButtonColors()) {
+                    Text(label)
+                }
+            } else {
+                Button(onClick = onWatch, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.PlayCircle, null, Modifier.size(PockitIconSize.md))
+                    Spacer(Modifier.width(PockitSpacing.sm))
+                    Text(label, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
@@ -361,14 +570,8 @@ private fun DailyCoinWheel(rotation: Float) {
 @Composable
 fun RewardedFeatureDialog(feature: RewardedFeature, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+        Surface(Modifier.fillMaxSize(), color = PockitColors.background) {
             Box(Modifier.safeDrawingPadding()) { PerksScreen(onBack = onDismiss, focus = feature) }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

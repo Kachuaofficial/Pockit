@@ -20,8 +20,8 @@ android {
         applicationId = "com.invatech.pockit"
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
-        versionName = "2.4.0"
+        versionCode = 17
+        versionName = "2.7.1"
 
         testInstrumentationRunner = if (providers.gradleProperty("releaseSmoke").orNull == "true") {
             "com.invatech.pockit.ReleaseSmokeInstrumentation"
@@ -46,10 +46,10 @@ android {
         debug {
             // Use the registered Pockit app in internal/debug builds as well. Developers
             // must register their handset as an AdMob test device to avoid invalid traffic.
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-5858375161867194~8387330202"
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3830730403902244~3227194792"
         }
         release {
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-5858375161867194~8387330202"
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3830730403902244~3227194792"
             isMinifyEnabled = true
             isShrinkResources = true
             ndk {
@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging)
     implementation("com.google.firebase:firebase-functions:23.0.0")
+    implementation("com.android.billingclient:billing-ktx:9.1.0")
     implementation("com.google.firebase:firebase-appcheck-playintegrity:20.1.0")
     debugImplementation("com.google.firebase:firebase-appcheck-debug:20.1.0")
     implementation(libs.googleid)

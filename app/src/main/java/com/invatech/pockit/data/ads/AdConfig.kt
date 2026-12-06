@@ -9,13 +9,14 @@ import com.invatech.pockit.BuildConfig
 
 /** AdMob identifiers supplied by the owner. Test devices are configured in the AdMob console/SDK. */
 object AdConfig {
-    const val PRODUCTION_APP_ID = "ca-app-pub-5858375161867194~8387330202"
-    const val PRODUCTION_BANNER_UNIT = "ca-app-pub-5858375161867194/7308523574"
-    const val PRODUCTION_REWARDED_UNIT = "ca-app-pub-5858375161867194/6728943227"
-    const val PRODUCTION_COIN_REWARDED_UNIT = "ca-app-pub-5858375161867194/8007121441"
+    const val PRODUCTION_APP_ID = "ca-app-pub-3830730403902244~3227194792"
+    const val PRODUCTION_BANNER_UNIT = "ca-app-pub-3830730403902244/4135584808"
+    const val PRODUCTION_REWARDED_UNIT = "ca-app-pub-3830730403902244/2684891435"
+    // Coin offers are loaded with RewardedInterstitialAd, so use the matching AdMob format.
+    const val PRODUCTION_COIN_REWARDED_UNIT = "ca-app-pub-3830730403902244/8128789802"
     const val TEST_REWARDED_INTERSTITIAL_UNIT = "ca-app-pub-3940256099942544/5354046379"
-    // Native advanced unit supplied for this same production AdMob app.
-    const val PRODUCTION_NATIVE_UNIT = "ca-app-pub-5858375161867194/8837227666"
+    // Native advanced unit supplied for this production AdMob app.
+    const val PRODUCTION_NATIVE_UNIT = "ca-app-pub-3830730403902244/3560869736"
     const val APP_ID = PRODUCTION_APP_ID
     const val BANNER_AD_UNIT_ID = PRODUCTION_BANNER_UNIT
     const val REWARDED_AD_UNIT_ID = PRODUCTION_REWARDED_UNIT

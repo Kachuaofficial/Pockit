@@ -19,6 +19,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
 import com.invatech.pockit.data.ads.AdConfig
 import com.invatech.pockit.data.ads.AdManager
+import com.invatech.pockit.data.billing.ProSubscriptionManager
 import kotlin.math.ceil
 
 @Composable
@@ -29,7 +30,8 @@ fun PockitBannerAd(
 ) {
     val online = com.invatech.pockit.ui.common.rememberOnline()
     val ready by AdManager.adsReady.collectAsState()
-    if (!online || !ready || adUnitId.isBlank()) return
+    val proState by ProSubscriptionManager.state.collectAsState()
+    if (!online || !ready || proState.isPro != false || adUnitId.isBlank()) return
     val context = LocalContext.current
     val slots = LocalScreenAdSlots.current ?: rememberScreenAdSlots()
     val configuration = LocalConfiguration.current

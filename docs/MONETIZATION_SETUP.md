@@ -1,7 +1,7 @@
 # Pockit coins and Google Play Pro — activation guide
 
 > Version 2.2 status (23 November 2026): the commerce backend and rules have now been deployed.
-> The India monthly target is ₹49. Read [BRAND_OFFLINE_V2.2.md](BRAND_OFFLINE_V2.2.md) for current behaviour, completed cloud setup and the remaining Play/AdMob console steps.
+> Proposed India pricing: ₹29 for the first monthly billing period, then the monthly base price; ₹299/year. Read [BRAND_OFFLINE_V2.2.md](BRAND_OFFLINE_V2.2.md) for existing commerce behavior and remaining activation steps.
 > The original 2.1 preparation notes below are retained for reference.
 
 The Android app and backend implementation are prepared locally. No Firebase deployment,
@@ -31,15 +31,19 @@ Coins have no cash value and cannot be transferred or withdrawn.
 
 For package `com.invatech.pockit`, create and activate:
 
-* Subscription product: **`pockit_pro`**.
+* Subscription product: **`subs`** (the ID already created in Play Console).
 * Auto-renewing base plan: **`monthly`**, billing period **1 month**.
 * Auto-renewing base plan: **`yearly`**, billing period **1 year**.
 
-Choose the actual regional prices, tax and availability in Play Console. No real price is
-hardcoded in the app. The app displays Google Play's formatted price and billing period.
-Version 1 of this integration presents standard base plans; trial/promotional and prepaid
-offers are intentionally not offered by this client. A plan with the wrong billing period
-is not displayed. Existing subscriptions can be managed through Google Play.
+Set the India monthly base plan to **₹49/month** (the renewal amount after the intro phase)
+and the yearly plan to **₹299/year**. Create and activate offer ID **`intro-29`** on the
+monthly plan, eligible for new customers who have never had `subs`, with one recurring
+billing period at a fixed **₹29**. No price is hardcoded in the app; it displays Google Play's
+localized offer and renewal prices.
+The app selects the eligible monthly offer with offer ID **`intro-29`** when returned by
+Google Play, and otherwise falls back to the monthly base plan. Configure the offer for
+₹29 for one monthly billing period; it then renews at the monthly base price. The app also
+supports the yearly base plan. Google Play supplies the localized prices to checkout.
 
 Use the project's configured upload signing key for the release AAB. Check the highest
 version code already in Play before upload; the prepared project is version **2.1 (9)**.
@@ -89,10 +93,11 @@ Pub/Sub delivery and acknowledgement errors before enabling public paid sales.
 
 The supplied production identifiers are wired into the release variant:
 
-* App: `ca-app-pub-5858375161867194~8387330202`
-* Banner: `ca-app-pub-5858375161867194/7308523574`
-* Rewarded interstitial: `ca-app-pub-5858375161867194/6728943227`
-* Native advanced: `ca-app-pub-5858375161867194/8837227666`
+* App: `ca-app-pub-3830730403902244~3227194792`
+* Banner: `ca-app-pub-3830730403902244/4135584808`
+* Rewarded interstitial (Pockit coins): `ca-app-pub-3830730403902244/8128789802`
+* Feature unlock rewarded: `ca-app-pub-3830730403902244/2684891435`
+* Native advanced: `ca-app-pub-3830730403902244/3560869736`
 
 Ensure this AdMob app is linked to the intended Android package. For the rewarded unit,
 set the reward amount to **`10`** and reward item to exactly **`Pockit coins`**.

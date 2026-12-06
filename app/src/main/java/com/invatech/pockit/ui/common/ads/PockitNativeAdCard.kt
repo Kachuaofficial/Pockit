@@ -24,6 +24,7 @@ import com.google.android.libraries.ads.mobile.sdk.nativead.*
 import com.invatech.pockit.R
 import com.invatech.pockit.data.ads.AdConfig
 import com.invatech.pockit.data.ads.AdManager
+import com.invatech.pockit.data.billing.ProSubscriptionManager
 
 @Composable
 fun PockitNativeAdCard(
@@ -33,7 +34,8 @@ fun PockitNativeAdCard(
 ) {
     val online = com.invatech.pockit.ui.common.rememberOnline()
     val ready by AdManager.adsReady.collectAsState()
-    if (!online || !ready || adUnitId.isBlank()) return
+    val proState by ProSubscriptionManager.state.collectAsState()
+    if (!online || !ready || proState.isPro != false || adUnitId.isBlank()) return
     val slots = LocalScreenAdSlots.current ?: rememberScreenAdSlots()
     val slot = slots.native(placementKey, adUnitId) ?: return
     DisposableEffect(slot) {

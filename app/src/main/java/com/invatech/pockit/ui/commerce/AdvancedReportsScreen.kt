@@ -65,7 +65,7 @@ fun AdvancedReportsScreen(homeViewModel:HomeViewModel=viewModel(),onBack:()->Uni
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
         item{PageHeading("Advanced reports","Your records, with a wider perspective.",onBack)}
         item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(3,6,12).forEach{n->FilterChip(months==n,{months=n},label={Text("$n months")})}}}
-        item{CinematicCard{Text("LAST $months MONTHS",color=PockitOrange,style=MaterialTheme.typography.labelSmall)
+        item{CinematicCard{Text("LAST $months MONTHS",color=com.invatech.pockit.ui.theme.PockitColors.brandText,style=MaterialTheme.typography.labelSmall)
             Text(Money.format(spent),style=MaterialTheme.typography.displaySmall);Text("Total spending",color=PockitSecondaryText)
             HorizontalDivider();Text("Income: ${Money.format(income)}",color=PockitGreen)
             Text("Income minus spending: ${Money.format(income-spent)}",style=MaterialTheme.typography.titleMedium)
