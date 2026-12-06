@@ -20,8 +20,8 @@ android {
         applicationId = "com.invatech.pockit"
         minSdk = 24
         targetSdk = 37
-        versionCode = 17
-        versionName = "2.7.1"
+        versionCode = 19
+        versionName = "2.7.3"
 
         testInstrumentationRunner = if (providers.gradleProperty("releaseSmoke").orNull == "true") {
             "com.invatech.pockit.ReleaseSmokeInstrumentation"

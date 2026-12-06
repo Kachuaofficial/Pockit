@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.BillingClient
-import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
@@ -211,25 +210,9 @@ object ProSubscriptionManager : PurchasesUpdatedListener {
             }.onFailure {
                 mutableState.value = mutableState.value.copy(checking = false, busy = false,
                     error = verificationError(it, purchaseMade = true), canRetry = true)
-                // Keep the payment from being auto-refunded while our server can't reach Google Play.
-                // Pro still stays locked until the server verifies; a purchase for another account is left alone.
-                if ((it as? FirebaseFunctionsException)?.code != FirebaseFunctionsException.Code.PERMISSION_DENIED) {
-                    acknowledgeFallback(purchase)
-                }
+                // Leave the purchase unacknowledged until the server verifies it and grants Pro.
             }
             synchronized(verifying) { verifying.remove(purchase.purchaseToken) }
-        }
-    }
-
-    /** Client-side acknowledgement, used only when server verification failed (the server normally acknowledges). */
-    private fun acknowledgeFallback(purchase: Purchase) {
-        val billing = client ?: return
-        if (purchase.isAcknowledged || !billing.isReady) return
-        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
-        billing.acknowledgePurchase(params) { result ->
-            if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                Log.w(TAG, "Fallback acknowledgement failed: ${result.responseCode} ${result.debugMessage}")
-            }
         }
     }
 

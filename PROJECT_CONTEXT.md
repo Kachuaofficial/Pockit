@@ -1,6 +1,6 @@
 # Pockit — Project Context
 
-Reference for development sessions. Facts reflect the code as of 2026-12-06 (versionName 2.7.1, versionCode 17). `README.md` mixes code facts with business/roadmap material; trust this file and the code for implementation details.
+Reference for development sessions. Facts reflect the code as of 2026-12-06 (versionName 2.7.3, versionCode 19). `README.md` mixes code facts with business/roadmap material; trust this file and the code for implementation details.
 
 ## 1. Overview
 Pockit is a single-module Android app (`com.invatech.pockit`) for personal finance in INR. It covers a personal wallet/ledger, shared group expense "Spaces", friend-to-friend IOUs (udhar), budgets, recurring bills, loans/EMIs, goals, a planner, UPI notification capture, net worth accounts, a Smart Coach, gamification (coins, XP, check-ins, spin, Store themes), AdMob ads with rewarded unlocks, and a Pockit Pro subscription (Play Billing) that removes ads. Firebase is the backend (Auth, Firestore, Cloud Functions, FCM, App Check). Room is the local cache. Brand: mockup design system (2026-12-05): warm cream canvas, white rounded cards, charcoal and plum hero cards, golden-yellow primary, outlined line icons; Momo mascot (butter-yellow bean, 2026-12-05).
@@ -90,7 +90,7 @@ docs/                      Release, AdMob, monetization, sync-audit and design n
 **Cloud Functions** (asia-south2): `onFriendTransactionCreated` and `onSpaceExpenseCreated` (FCM pushes), `syncOfflineTransactions`, `ensureGamificationProfile`, `completeMoneyCheckIn`, `spinCoinWheel`, `begin/claimRewardedCoinSession`, `unlockTheme`, `sendPaymentReminder`, `onWalletTransactionGamification`, `onGoalContributionGamification`, `syncPlayProSubscription` (Pro entitlement).
 
 ## 6. Implemented features
-Audited against the code on 2026-12-06 (v2.7.1). Grouped by area; route in backticks, file paths relative to `com.invatech.pockit`. Long implementation notes for recent work follow each group.
+Audited against the code on 2026-12-06 (v2.7.3). Grouped by area; route in backticks, file paths relative to `com.invatech.pockit`. Long implementation notes for recent work follow each group.
 
 ### 6.1 Account, security, app shell
 - **Google sign-in** (Credential Manager) — `ui/auth/LoginScreen.kt`, `AuthViewModel`, `data/auth/`. **Onboarding** pages with Momo — `ui/finance/OnboardingScreen.kt`. **Account completion prompt** on Home — `ui/finance/AccountCompletionPrompt.kt`.
