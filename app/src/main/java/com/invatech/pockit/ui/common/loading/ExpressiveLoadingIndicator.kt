@@ -94,17 +94,21 @@ fun ExpressiveLoadingIndicator(
     )
 
     // Expressive Brand Color Cycling
+    val light = PockitOrangeLight
+    val innerDot = com.invatech.pockit.ui.theme.PockitColors.surface.copy(alpha = 0.9f)
+    val brand = PockitOrange
+    val deep = PockitOrangeDeep
     val dynamicColor by transition.animateColor(
-        initialValue = PockitOrangeLight,
-        targetValue = PockitOrange,
+        initialValue = light,
+        targetValue = brand,
         animationSpec = infiniteRepeatable(
             animation = keyframes {
                 durationMillis = 3600
-                PockitOrangeLight at 0
-                PockitOrange at 900
-                PockitOrangeDeep at 1800
-                PockitOrange at 2700
-                PockitOrangeLight at 3600
+                light at 0
+                brand at 900
+                deep at 1800
+                brand at 2700
+                light at 3600
             },
             repeatMode = RepeatMode.Restart
         ),
@@ -149,7 +153,7 @@ fun ExpressiveLoadingIndicator(
             // Center counter-pulsing dot for layered depth
             val innerDotRadius = outerRadius * 0.22f
             drawCircle(
-                color = Color.White.copy(alpha = 0.9f),
+                color = innerDot,
                 radius = innerDotRadius,
                 center = center
             )

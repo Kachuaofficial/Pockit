@@ -23,6 +23,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -118,6 +120,24 @@ object M3NavMotion {
                     targetScale = 0.94f,
                     animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
                 )
+    }
+
+    /** Focused form (Add expense/income) rising gently over the dashboard. */
+    fun formEnter(animationsEnabled: Boolean = true): EnterTransition {
+        if (!animationsEnabled) return EnterTransition.None
+        return slideInVertically(
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+        ) { (it * 0.08f).toInt() } +
+                fadeIn(animationSpec = tween(durationMillis = 240, easing = M3Easing.EmphasizedDecelerate))
+    }
+
+    /** Form leaving on back/save: the reverse of [formEnter]. */
+    fun formExit(animationsEnabled: Boolean = true): ExitTransition {
+        if (!animationsEnabled) return ExitTransition.None
+        return slideOutVertically(
+            animationSpec = tween(durationMillis = 200, easing = M3Easing.EmphasizedAccelerate)
+        ) { (it * 0.08f).toInt() } +
+                fadeOut(animationSpec = tween(durationMillis = 180, easing = M3Easing.EmphasizedAccelerate))
     }
 
     /** Directional tab transition for custom tablayouts / segmented controls */

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
@@ -172,11 +173,32 @@ fun rememberExpressivePressScale(
     pressedScale: Float = 0.95f
 ): State<Float> {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val motion by MotionSettings.enabled.collectAsState()
     return animateFloatAsState(
-        targetValue = if (isPressed) pressedScale else 1f,
+        targetValue = if (motion && isPressed) pressedScale else 1f,
         animationSpec = M3Spring.touchFeedback(),
         label = "expressive_press_scale"
     )
+}
+
+/** Small icon response to its parent button/tab press and selection. */
+fun Modifier.pockitIconMotion(
+    interactionSource: InteractionSource,
+    selected: Boolean = false
+): Modifier = composed {
+    val motion by MotionSettings.enabled.collectAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            !motion -> 1f
+            pressed -> .88f
+            selected -> 1.08f
+            else -> 1f
+        },
+        animationSpec = M3Spring.touchFeedback(),
+        label = "pockit_icon_scale"
+    )
+    this.scale(scale)
 }
 
 /** Backwards-compatible alias for existing call sites. */
@@ -196,8 +218,9 @@ fun Modifier.expressiveBounceClickable(
 ): Modifier = composed {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val isPressed by source.collectIsPressedAsState()
+    val motion by MotionSettings.enabled.collectAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressedScale else 1f,
+        targetValue = if (motion && isPressed) pressedScale else 1f,
         animationSpec = M3Spring.touchFeedback(),
         label = "expressive_bounce_click_scale"
     )

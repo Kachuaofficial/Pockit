@@ -1,149 +1,229 @@
 package com.invatech.pockit.ui.splash
 
 /*
- * Animated launch presentation that waits for the authentication-check state before finishing.
+ * Animated launch presentation (~1.5 s): Momo drops in asleep, squashes on landing and opens its
+ * eyes, a coin pops and spins above its head, then the "Pockit" wordmark and tagline rise in.
+ * It finishes as soon as both the brand beat and the auth check are done (deep-link launches skip
+ * the beat), so it never holds the app longer than needed. With animations off the same frame
+ * fades in once. Per-frame values are read only in graphicsLayer/draw lambdas.
  * It selects no account permissions; MainActivity decides the next screen.
  */
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
-import com.invatech.pockit.R
 import com.invatech.pockit.ui.common.loading.ExpressiveLoadingIndicator
-import com.invatech.pockit.ui.theme.CocoaEspresso
-import com.invatech.pockit.ui.theme.InkMuted
-import com.invatech.pockit.ui.theme.WarmCream
+import com.invatech.pockit.ui.common.mascot.Momo
+import com.invatech.pockit.ui.common.mascot.MomoMood
+import com.invatech.pockit.ui.common.motion.MotionSettings
+import com.invatech.pockit.ui.intro.CoinColors
+import com.invatech.pockit.ui.intro.drawCoin
+import com.invatech.pockit.ui.theme.MomoColors
+import com.invatech.pockit.ui.theme.PockitColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
+private const val WORDMARK = "Pockit"
+private const val LETTER_STAGGER_MS = 45L
+private val FallEasing = CubicBezierEasing(0.55f, 0f, 1f, 0.45f)
+
+/** Plays the fade at normal speed even when the app's duration scale is 0 (animations off). */
+private object FixedMotionScale : MotionDurationScale {
+    override val scaleFactor: Float = 1f
+}
+
+/**
+ * [isCheckingAuth] holds the splash until the auth state is known. [skipIntro] (widget/notification
+ * launches) finishes as soon as auth is ready instead of waiting for the brand beat.
+ */
 @Composable
-fun AnimatedSplashScreen(isCheckingAuth: Boolean, onSplashFinished: () -> Unit) {
-    val context = LocalContext.current
-    val appIconBitmap = remember(context) {
-        try {
-            val drawable = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-                ?: context.packageManager.getApplicationIcon(context.packageName)
-            drawable.toBitmap(width = 256, height = 256).asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-    }
+fun AnimatedSplashScreen(
+    isCheckingAuth: Boolean,
+    onSplashFinished: () -> Unit,
+    skipIntro: Boolean = false
+) {
+    // Decided once so a mid-splash settings refresh cannot leave the scene half-built.
+    val animate = remember { MotionSettings.enabled.value }
+    val finish by rememberUpdatedState(onSplashFinished)
 
-    val scaleAnim = remember { Animatable(0.76f) }
-    val alphaAnim = remember { Animatable(0f) }
+    val drop = remember { Animatable(if (animate) -1f else 0f) }
+    val squash = remember { Animatable(1f) }
+    val coin = remember { Animatable(if (animate) 0f else 1f) }
+    val pop = remember { Animatable(if (animate) 0f else 1f) }
+    val letters = remember { List(WORDMARK.length) { Animatable(if (animate) 0f else 1f) } }
+    val tagline = remember { Animatable(if (animate) 0f else 1f) }
+    val fadeIn = remember { Animatable(if (animate) 1f else 0f) }
+    var mood by remember { mutableStateOf(if (animate) MomoMood.SLEEPY else MomoMood.HAPPY) }
+    var celebrate by remember { mutableIntStateOf(0) }
+    var beatDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        scaleAnim.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.68f,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        )
-    }
-    LaunchedEffect(Unit) {
-        alphaAnim.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.85f,
-                stiffness = Spring.StiffnessLow
-            )
-        )
+        if (!animate) {
+            withContext(FixedMotionScale) { fadeIn.animateTo(1f, tween(220)) }
+            beatDone = true
+            return@LaunchedEffect
+        }
+        drop.animateTo(0f, tween(420, easing = FallEasing))
+        mood = MomoMood.HAPPY // eyes open on landing
+        launch {
+            squash.animateTo(0.8f, tween(80))
+            squash.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 600f))
+        }
+        delay(120)
+        launch {
+            coin.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+            celebrate++ // Momo jumps and waves as the coin peaks
+            pop.animateTo(1f, tween(320))
+        }
+        delay(250)
+        letters.forEachIndexed { i, letter ->
+            launch {
+                delay(i * LETTER_STAGGER_MS)
+                letter.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
+            }
+        }
+        delay(letters.size * LETTER_STAGGER_MS + 150)
+        tagline.animateTo(1f, tween(260))
+        beatDone = true
     }
 
-    LaunchedEffect(isCheckingAuth) {
-        if (!isCheckingAuth) {
-            delay(350)
-            onSplashFinished()
-        }
+    LaunchedEffect(isCheckingAuth, beatDone) {
+        if (!isCheckingAuth && (beatDone || skipIntro)) finish()
     }
+
+    val density = LocalDensity.current
+    val dropPx = with(density) { 260.dp.toPx() }
+    val riseLetterPx = with(density) { 18.dp.toPx() }
+    val textColor = PockitColors.text
+    val mutedColor = PockitColors.textMuted
+    val coinColors = remember { CoinColors(MomoColors.bodyDeep, MomoColors.outline, MomoColors.shine) }
+    val sparkColor = MomoColors.shade
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Transparent),
+            .graphicsLayer { alpha = fadeIn.value },
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.graphicsLayer {
-                this.scaleX = scaleAnim.value
-                this.scaleY = scaleAnim.value
-                this.alpha = alphaAnim.value
-            }
+            verticalArrangement = Arrangement.Center
         ) {
-            // App Logo
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = RoundedCornerShape(26.dp),
-                        spotColor = Color(0x33000000),
-                        ambientColor = Color(0x1F000000)
-                    )
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = "Pockit Logo",
-                        modifier = Modifier.size(96.dp)
+            Box(Modifier.size(width = 180.dp, height = 228.dp), contentAlignment = Alignment.BottomCenter) {
+                // Coin pops from behind Momo's head, spins and sparkles at its peak.
+                Canvas(Modifier.fillMaxSize()) {
+                    val p = coin.value
+                    if (p <= 0f) return@Canvas
+                    val r = 17.dp.toPx()
+                    val startY = size.height - 96.dp.toPx()
+                    val peakY = 26.dp.toPx()
+                    val center = Offset(size.width / 2f, startY + (peakY - startY) * p)
+                    val burst = pop.value
+                    val swell = 1f + 0.22f * sin(burst * PI.toFloat())
+                    if (burst in 0.01f..0.99f) {
+                        val inner = r * 1.35f + burst * 10.dp.toPx()
+                        val outer = inner + 9.dp.toPx() * (1f - burst)
+                        repeat(8) { i ->
+                            val a = i * (PI / 4).toFloat()
+                            drawLine(
+                                sparkColor,
+                                Offset(center.x + cos(a) * inner, center.y + sin(a) * inner),
+                                Offset(center.x + cos(a) * outer, center.y + sin(a) * outer),
+                                strokeWidth = 2.5.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                alpha = 1f - burst
+                            )
+                        }
+                    }
+                    drawCoin(center, r * swell, p * 4f * PI.toFloat(), (p * 4f).coerceAtMost(1f), coinColors)
+                }
+                Momo(
+                    modifier = Modifier
+                        .size(150.dp)
+                        .graphicsLayer {
+                            translationY = drop.value * dropPx
+                            alpha = ((drop.value + 1f) * 4f).coerceIn(0f, 1f)
+                            scaleY = squash.value
+                            scaleX = 2f - squash.value
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        },
+                    mood = mood,
+                    celebrateKey = celebrate.takeIf { it > 0 },
+                    interactive = false
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(Modifier.clearAndSetSemantics { contentDescription = WORDMARK }) {
+                WORDMARK.forEachIndexed { i, ch ->
+                    Text(
+                        text = ch.toString(),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        modifier = Modifier.graphicsLayer {
+                            val v = letters[i].value
+                            alpha = v.coerceIn(0f, 1f)
+                            translationY = (1f - v) * riseLetterPx
+                        }
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "Pockit",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                color = CocoaEspresso
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
                 text = "A clearer picture of your money",
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = InkMuted
+                color = mutedColor,
+                modifier = Modifier.graphicsLayer {
+                    alpha = tagline.value
+                    translationY = (1f - tagline.value) * riseLetterPx / 2f
+                }
             )
 
-            if (isCheckingAuth) {
-                Spacer(modifier = Modifier.height(28.dp))
-                ExpressiveLoadingIndicator(size = 32.dp)
+            // Fixed slot so the layout never jumps; the spinner shows only if auth outlasts the beat.
+            Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
+                if (beatDone && isCheckingAuth) ExpressiveLoadingIndicator(size = 32.dp)
             }
         }
     }
