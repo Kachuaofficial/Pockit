@@ -100,6 +100,10 @@ service cloud.firestore {
     match /coinRewardReceipts/{receipt} { allow read, write: if false; }
     match /commerceAccountLinks/{account} { allow read, write: if false; }
     match /playSubscriptions/{token} { allow read, write: if false; }
+    match /proEntitlements/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
     match /commerceRateLimits/{userId} { allow read, write: if false; }
 
     // 2. Spaces collection: shared multiplayer group expense spaces

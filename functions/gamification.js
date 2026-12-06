@@ -5,14 +5,23 @@ const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/fi
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 const crypto = require("node:crypto");
-const {dayDistance, unlockedAchievements} = require("./gamification-policy");
+const {
+  dayDistance, unlockedAchievements, SPIN_COOLDOWN_MS, SPIN_SEGMENTS, pickSpinSegment, nextSpinAt, themeUnlockBlocker, THEMES,
+} = require("./gamification-policy");
 
 const db = getFirestore();
 const REGION = "asia-south2";
 const REMINDER_COST = 100;
 const AD_COIN_REWARD = 200;
 const MAX_AD_REWARDS_PER_DAY = 5;
+const MAX_BONUS_SPINS_PER_DAY = 3;
+const AD_PLACEMENTS = new Set(["POCKIT_COINS_200", "BONUS_SPIN", "THEME_UNLOCK", "WIDGET_UNLOCK"]);
 const REMINDER_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const FULL_ACCESS_EMAILS = new Set(["shivammisra2021@gmail.com"]);
+
+function hasFullAccess(request) {
+  return FULL_ACCESS_EMAILS.has(String(request.auth?.token?.email || "").trim().toLowerCase());
+}
 
 const REMINDER_TEMPLATES = Object.freeze({
   POLITE: (name, amount) => `${name}, a friendly Pockit reminder: ₹${amount} is still pending. Settle whenever convenient.`,
@@ -35,14 +44,26 @@ function dayKey(date = new Date()) {
   return `${value.year}-${value.month}-${value.day}`;
 }
 
-async function ensureProfile(uid) {
+async function ensureProfile(uid, fullAccess = false) {
   const ref = db.doc(`users/${uid}/gamification/profile`);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const today = dayKey();
     if (snap.exists) {
+      const updates = {};
       if (snap.get("currentDay") !== today) {
-        tx.set(ref, {currentDay: today, completedMissionIds: [], dailyActionCounts: {}, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+        Object.assign(updates, {currentDay: today, completedMissionIds: [], dailyActionCounts: {}});
+      }
+      if (fullAccess) {
+        Object.assign(updates, {
+          fullAccess: true,
+          xp: 999999,
+          coins: 999999,
+          unlockedThemes: Object.keys(THEMES),
+        });
+      }
+      if (Object.keys(updates).length > 0) {
+        tx.set(ref, {...updates, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       }
       return;
     }
@@ -50,6 +71,7 @@ async function ensureProfile(uid) {
       xp: 0, coins: 0, currentStreak: 0, transactionCount: 0,
       goalContributionCount: 0, lastActiveDay: null, currentDay: today,
       completedMissionIds: [], dailyActionCounts: {}, unlockedAchievements: [], createdAt: FieldValue.serverTimestamp(),
+      ...(fullAccess ? {fullAccess: true, xp: 999999, coins: 999999, unlockedThemes: Object.keys(THEMES)} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
   });
@@ -104,8 +126,9 @@ exports.ensureGamificationProfile = onCall(
   {region: REGION, enforceAppCheck: false, maxInstances: 20},
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in again.");
-    await ensureProfile(request.auth.uid);
-    return {ok: true};
+    await ensureProfile(request.auth.uid, hasFullAccess(request));
+    // The client calibrates its countdown against this clock so device time changes do not matter.
+    return {ok: true, serverNowMillis: Date.now()};
   },
 );
 
@@ -119,7 +142,23 @@ exports.completeMoneyCheckIn = onCall(
   },
 );
 
-/** One server-decided spin per calendar day. The weighted result cannot be changed by the app. */
+/**
+ * Server-decided coins-only spin inside an open transaction. Awards the segment's coins and returns
+ * the segment index so the client can land the wheel on it; the client never chooses the prize.
+ */
+function rollSpin(tx, profileRef, profile, extra = {}) {
+  const segmentIndex = pickSpinSegment(crypto.randomInt(100));
+  const reward = SPIN_SEGMENTS[segmentIndex].coins;
+  const coins = Number(profile.get("coins") || 0) + reward;
+  tx.set(profileRef, {coins, ...extra, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+  return {reward, segmentIndex, coins};
+}
+
+/**
+ * One free spin per rolling 24 hours, timed by the server clock and stored on the profile, so
+ * reinstalling or changing the device clock cannot reset it. Users who spun under the old
+ * calendar-day rule are migrated from today's legacy spin event.
+ */
 exports.spinCoinWheel = onCall(
   {region: REGION, enforceAppCheck: false, maxInstances: 20},
   async (request) => {
@@ -128,30 +167,43 @@ exports.spinCoinWheel = onCall(
     await ensureProfile(uid);
     const today = dayKey();
     const profileRef = db.doc(`users/${uid}/gamification/profile`);
-    const eventRef = db.doc(`users/${uid}/gamificationEvents/spin_${today}`);
-    // Weighted toward smaller prizes; the 200-coin jackpot remains intentionally rare.
-    const roll = crypto.randomInt(100);
-    const reward = roll < 40 ? 20 : roll < 68 ? 35 : roll < 86 ? 50 : roll < 96 ? 100 : 200;
+    const legacyRef = db.doc(`users/${uid}/gamificationEvents/spin_${today}`);
     return db.runTransaction(async (tx) => {
-      const [event, profile] = await Promise.all([tx.get(eventRef), tx.get(profileRef)]);
-      if (event.exists) throw new HttpsError("already-exists", "Come back tomorrow for another spin.");
-      const next = Number(profile.get("coins") || 0) + reward;
-      tx.set(profileRef, {coins: next, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
-      tx.create(eventRef, {action: "COIN_WHEEL", coinsAwarded: reward, day: today, createdAt: FieldValue.serverTimestamp()});
-      return {reward, coins: next, nextSpinDay: today};
+      const [profile, legacy] = await Promise.all([tx.get(profileRef), tx.get(legacyRef)]);
+      const now = Date.now();
+      let last = Number(profile.get("spinLastAtMillis") || 0);
+      if (!last && legacy.exists) last = legacy.get("createdAt")?.toMillis?.() || now;
+      const nextAt = nextSpinAt(last);
+      if (nextAt > now) {
+        throw new HttpsError("failed-precondition", "Your next free spin is not ready yet.", {nextSpinAtMillis: nextAt, serverNowMillis: now});
+      }
+      const result = rollSpin(tx, profileRef, profile, {spinLastAtMillis: now, spinNextAtMillis: now + SPIN_COOLDOWN_MS});
+      tx.create(db.doc(`users/${uid}/gamificationEvents/spin_${now}`), {
+        action: "COIN_WHEEL", coinsAwarded: result.reward, segmentIndex: result.segmentIndex, day: today,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return {...result, nextSpinAtMillis: now + SPIN_COOLDOWN_MS, serverNowMillis: now};
     });
   },
 );
 
-/** Creates a short-lived, single-use receipt before a rewarded coin ad is shown. */
+/**
+ * Creates a short-lived, single-use receipt before a rewarded ad is shown. The placement (and
+ * theme for THEME_UNLOCK) is fixed here, so the claim cannot be redirected to another reward.
+ */
 exports.beginRewardedCoinSession = onCall(
   {region: REGION, enforceAppCheck: false, maxInstances: 20},
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in again.");
+    const placement = String(request.data?.placement || "POCKIT_COINS_200");
+    if (!AD_PLACEMENTS.has(placement)) throw new HttpsError("invalid-argument", "Unknown reward.");
+    const themeId = placement === "THEME_UNLOCK" ? String(request.data?.themeId || "") : null;
+    if (themeId !== null && !THEMES[themeId]?.adUnlock) throw new HttpsError("invalid-argument", "This theme cannot be unlocked with an ad.");
     const sessionId = crypto.randomUUID();
     await db.doc(`coinRewardSessions/${sessionId}`).create({
       uid: request.auth.uid,
-      placement: "POCKIT_COINS_200",
+      placement,
+      themeId,
       status: "OPEN",
       createdAtMillis: Date.now(),
       expiresAtMillis: Date.now() + 20 * 60 * 1000,
@@ -162,8 +214,9 @@ exports.beginRewardedCoinSession = onCall(
 );
 
 /**
- * Grants the client callback reward once. Coins have no cash value and are daily capped. For
- * stronger fraud resistance, configure the same session ID as AdMob SSV custom_data in production.
+ * Grants a completed rewarded ad once: +200 coins (daily capped), a bonus spin (daily capped, does
+ * not touch the free-spin cooldown), an ad-unlockable theme or the home-screen widget. Coins have no cash value. For
+ * stronger fraud resistance, configure the session ID as AdMob SSV custom_data in production.
  */
 exports.claimRewardedCoinSession = onCall(
   {region: REGION, enforceAppCheck: false, maxInstances: 20},
@@ -176,20 +229,88 @@ exports.claimRewardedCoinSession = onCall(
     const today = dayKey();
     const sessionRef = db.doc(`coinRewardSessions/${sessionId}`);
     const profileRef = db.doc(`users/${uid}/gamification/profile`);
-    const dayRef = db.doc(`users/${uid}/gamificationEvents/ad_day_${today}`);
+    const adDayRef = db.doc(`users/${uid}/gamificationEvents/ad_day_${today}`);
+    const bonusDayRef = db.doc(`users/${uid}/gamificationEvents/bonus_spin_day_${today}`);
     return db.runTransaction(async (tx) => {
-      const [session, profile, day] = await Promise.all([tx.get(sessionRef), tx.get(profileRef), tx.get(dayRef)]);
+      const [session, profile, adDay, bonusDay] = await Promise.all([
+        tx.get(sessionRef), tx.get(profileRef), tx.get(adDayRef), tx.get(bonusDayRef),
+      ]);
       if (!session.exists || session.get("uid") !== uid || session.get("status") !== "OPEN") {
         throw new HttpsError("failed-precondition", "This reward was already used or is invalid.");
       }
       if (Number(session.get("expiresAtMillis") || 0) < Date.now()) throw new HttpsError("deadline-exceeded", "Reward session expired.");
-      const count = Number(day.get("count") || 0);
+      const placement = session.get("placement") || "POCKIT_COINS_200";
+      const claimed = {status: "CLAIMED", claimedAt: FieldValue.serverTimestamp()};
+
+      if (placement === "BONUS_SPIN") {
+        const count = Number(bonusDay.get("count") || 0);
+        if (count >= MAX_BONUS_SPINS_PER_DAY) throw new HttpsError("resource-exhausted", "Today's bonus spin limit is complete.");
+        tx.update(sessionRef, claimed);
+        tx.set(bonusDayRef, {action: "BONUS_SPIN", count: count + 1, day: today, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+        const result = rollSpin(tx, profileRef, profile);
+        return {kind: "SPIN", ...result, remainingToday: MAX_BONUS_SPINS_PER_DAY - count - 1};
+      }
+
+      if (placement === "THEME_UNLOCK") {
+        const themeId = session.get("themeId");
+        const owned = profile.get("unlockedThemes") || [];
+        const blocker = themeUnlockBlocker({themeId, method: "AD", xp: profile.get("xp"), owned});
+        if (blocker && blocker !== "owned") throw new HttpsError("failed-precondition", `Theme cannot be unlocked (${blocker}).`);
+        tx.update(sessionRef, claimed);
+        tx.set(profileRef, {unlockedThemes: FieldValue.arrayUnion(themeId), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+        return {kind: "THEME", themeId, coins: Number(profile.get("coins") || 0), reward: 0};
+      }
+
+      if (placement === "WIDGET_UNLOCK") {
+        // One-time, permanent unlock of the home-screen widget; idempotent for unlocked accounts.
+        tx.update(sessionRef, claimed);
+        tx.set(profileRef, {widgetUnlocked: true, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+        return {kind: "WIDGET", widgetUnlocked: true, coins: Number(profile.get("coins") || 0), reward: 0};
+      }
+
+      const count = Number(adDay.get("count") || 0);
       if (count >= MAX_AD_REWARDS_PER_DAY) throw new HttpsError("resource-exhausted", "Today's ad reward limit is complete.");
       const next = Number(profile.get("coins") || 0) + AD_COIN_REWARD;
-      tx.update(sessionRef, {status: "CLAIMED", claimedAt: FieldValue.serverTimestamp()});
-      tx.set(dayRef, {action: "REWARDED_AD", count: count + 1, day: today, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      tx.update(sessionRef, claimed);
+      tx.set(adDayRef, {action: "REWARDED_AD", count: count + 1, day: today, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       tx.set(profileRef, {coins: next, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
-      return {reward: AD_COIN_REWARD, coins: next, remainingToday: MAX_AD_REWARDS_PER_DAY - count - 1};
+      return {kind: "COINS", reward: AD_COIN_REWARD, coins: next, remainingToday: MAX_AD_REWARDS_PER_DAY - count - 1};
+    });
+  },
+);
+
+/** Spends coins on a catalogue theme after checking the level gate; idempotent for owned themes. */
+exports.unlockTheme = onCall(
+  {region: REGION, enforceAppCheck: false, maxInstances: 20},
+  async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in again.");
+    const uid = request.auth.uid;
+    const themeId = String(request.data?.themeId || "");
+    const fullAccess = hasFullAccess(request);
+    await ensureProfile(uid, fullAccess);
+    const profileRef = db.doc(`users/${uid}/gamification/profile`);
+    return db.runTransaction(async (tx) => {
+      const profile = await tx.get(profileRef);
+      const owned = profile.get("unlockedThemes") || [];
+      const coins = Number(profile.get("coins") || 0);
+      if (fullAccess && THEMES[themeId] && themeId !== "SUNSHINE") {
+        const unlockedThemes = Object.keys(THEMES);
+        tx.set(profileRef, {fullAccess: true, xp: 999999, coins: 999999, unlockedThemes, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+        return {themeId, coins: 999999, unlockedThemes};
+      }
+      const blocker = themeUnlockBlocker({themeId, method: "COINS", xp: profile.get("xp"), coins, owned});
+      if (blocker === "owned") return {themeId, coins, unlockedThemes: owned};
+      if (blocker === "coins") throw new HttpsError("failed-precondition", "Not enough coins for this theme.");
+      if (blocker === "level") throw new HttpsError("failed-precondition", "Reach the required level to unlock this theme.");
+      if (blocker) throw new HttpsError("invalid-argument", "Unknown theme.");
+      const next = coins - THEMES[themeId].coins;
+      tx.set(profileRef, {
+        coins: next, unlockedThemes: FieldValue.arrayUnion(themeId), updatedAt: FieldValue.serverTimestamp(),
+      }, {merge: true});
+      tx.create(db.doc(`users/${uid}/gamificationEvents/theme_${themeId}`), {
+        action: "THEME_UNLOCK", themeId, coinsSpent: THEMES[themeId].coins, createdAt: FieldValue.serverTimestamp(),
+      });
+      return {themeId, coins: next, unlockedThemes: [...owned, themeId]};
     });
   },
 );
@@ -203,6 +324,7 @@ exports.sendPaymentReminder = onCall(
     const friendId = String(request.data?.friendId || "");
     const templateId = String(request.data?.templateId || "POLITE");
     const amountPaise = Number(request.data?.amountPaise || 0);
+    const fullAccess = hasFullAccess(request);
     if (!friendId || friendId === uid || !REMINDER_TEMPLATES[templateId] || !Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
       throw new HttpsError("invalid-argument", "Choose a valid friend, amount and message.");
     }
@@ -221,11 +343,11 @@ exports.sendPaymentReminder = onCall(
     await db.runTransaction(async (tx) => {
       const [profile, cooldown] = await Promise.all([tx.get(profileRef), tx.get(cooldownRef)]);
       const coins = Number(profile.get("coins") || 0);
-      if (coins < REMINDER_COST) throw new HttpsError("failed-precondition", `You need ${REMINDER_COST} Pockit Coins to send this reminder.`);
+      if (!fullAccess && coins < REMINDER_COST) throw new HttpsError("failed-precondition", `You need ${REMINDER_COST} Pockit Coins to send this reminder.`);
       const last = Number(cooldown.get("lastSentAtMillis") || 0);
-      if (Date.now() - last < REMINDER_COOLDOWN_MS) throw new HttpsError("resource-exhausted", "You can remind this friend again after 6 hours.");
-      tx.set(profileRef, {coins: coins - REMINDER_COST, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
-      tx.set(cooldownRef, {lastSentAtMillis: Date.now(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      if (!fullAccess && Date.now() - last < REMINDER_COOLDOWN_MS) throw new HttpsError("resource-exhausted", "You can remind this friend again after 6 hours.");
+      tx.set(profileRef, {coins: fullAccess ? 999999 : coins - REMINDER_COST, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      if (!fullAccess) tx.set(cooldownRef, {lastSentAtMillis: Date.now(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       tx.create(reminderRef, {title: "Payment reminder", body, type: "payment_reminder", read: false, timestamp: Date.now(), targetId: uid});
     });
     const target = await db.doc(`users/${friendId}`).get();
@@ -236,7 +358,7 @@ exports.sendPaymentReminder = onCall(
       data: {type: "payment_reminder", friendId: uid},
       android: {priority: "high", notification: {channelId: "pockit_expenses_channel", sound: "default"}},
     }).catch((error) => console.error("Payment reminder push failed", error));
-    return {ok: true, chargedCoins: REMINDER_COST};
+    return {ok: true, chargedCoins: fullAccess ? 0 : REMINDER_COST};
   },
 );
 

@@ -1,13 +1,27 @@
 package com.invatech.pockit.ui.home
 
+/*
+ * Rewards state for Home, the Store, the spin wheel and the Themes screen. Every coin, spin and
+ * theme unlock is decided by Cloud Functions; this ViewModel only calls them and mirrors results
+ * until the gamification profile listener confirms them.
+ */
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.invatech.pockit.PockitApplication
 import com.invatech.pockit.data.gamification.GamificationProgress
+import com.invatech.pockit.data.gamification.RewardPlacement
+import com.invatech.pockit.data.gamification.StoreTheme
 import com.invatech.pockit.data.repository.GamificationRepository
+import com.invatech.pockit.data.repository.SpinCooldownException
+import com.invatech.pockit.ui.theme.ThemeSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/** A server-decided spin the wheel must land on. [id] changes per spin so the UI animates once. */
+data class SpinOutcome(val id: Long, val segmentIndex: Int, val reward: Int, val bonus: Boolean)
 
 data class GamificationUiState(
     val progress: GamificationProgress = GamificationProgress(),
@@ -16,7 +30,11 @@ data class GamificationUiState(
     val errorMessage: String? = null,
     val rewardMessage: String? = null,
     val pendingAdSessionId: String? = null,
-    val lastSpinReward: Int? = null
+    /** True from the spin request until the server answers. */
+    val spinning: Boolean = false,
+    val spinOutcome: SpinOutcome? = null,
+    /** Theme currently being unlocked (coins or ad), for per-card progress. */
+    val unlockingTheme: StoreTheme? = null
 )
 
 class GamificationViewModel(
@@ -26,15 +44,43 @@ class GamificationViewModel(
     val uiState: StateFlow<GamificationUiState> = _uiState.asStateFlow()
 
     init {
+        observe()
+    }
+
+    private fun observe() {
         viewModelScope.launch {
             runCatching {
                 repository.observeProgress().collect { progress ->
                     _uiState.value = _uiState.value.copy(progress = progress, loading = false, errorMessage = null)
+                    if (progress.synced) {
+                        enforceOwnedTheme(progress.unlockedThemes)
+                        syncWidgetAccess(progress.widgetUnlocked)
+                    }
                 }
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(loading = false, errorMessage = error.message ?: "Rewards could not sync.")
             }
         }
+    }
+
+    /** Retry after a failed initial load. */
+    fun retry() {
+        _uiState.value = _uiState.value.copy(loading = true, errorMessage = null)
+        observe()
+    }
+
+    /** A theme applied on this device that this account does not own falls back to the default. */
+    private fun enforceOwnedTheme(owned: Set<String>) {
+        val current = ThemeSettings.storeTheme.value
+        if (current != StoreTheme.SUNSHINE.name && current !in owned) {
+            ThemeSettings.setStoreTheme(PockitApplication.instance, StoreTheme.SUNSHINE.name)
+        }
+    }
+
+    /** Mirrors the server widget unlock for the signed-in account so the home-screen widget can read it. */
+    private fun syncWidgetAccess(unlocked: Boolean) {
+        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+        com.invatech.pockit.glance.WidgetAccess.sync(PockitApplication.instance, uid, unlocked)
     }
 
     fun completeMoneyCheckIn() {
@@ -54,58 +100,124 @@ class GamificationViewModel(
         }
     }
 
+    /** Free daily spin; the result arrives as [GamificationUiState.spinOutcome]. */
     fun spinWheel() {
         if (_uiState.value.actionInProgress) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
-                actionInProgress = true,
-                errorMessage = null,
-                rewardMessage = null,
-                lastSpinReward = null
+                actionInProgress = true, spinning = true, errorMessage = null, rewardMessage = null, spinOutcome = null
             )
             runCatching { repository.spinCoinWheel() }
                 .onSuccess { result ->
-                    // Apply the callable response immediately; the Firestore listener confirms it later.
                     _uiState.value = _uiState.value.copy(
-                        progress = _uiState.value.progress.copy(coins = result.balance),
-                        rewardMessage = "You won ${result.reward} Pockit Coins!",
-                        lastSpinReward = result.reward
+                        progress = _uiState.value.progress.copy(
+                            coins = result.balance,
+                            spinNextAtMillis = result.nextSpinAtMillis ?: _uiState.value.progress.spinNextAtMillis
+                        ),
+                        spinOutcome = SpinOutcome(System.nanoTime(), result.segmentIndex ?: 0, result.reward, bonus = false)
                     )
                 }
-                .onFailure { error -> _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error)) }
-            _uiState.value = _uiState.value.copy(actionInProgress = false)
+                .onFailure { error ->
+                    val progress = (error as? SpinCooldownException)?.let {
+                        _uiState.value.progress.copy(spinNextAtMillis = it.nextSpinAtMillis)
+                    } ?: _uiState.value.progress
+                    _uiState.value = _uiState.value.copy(progress = progress, errorMessage = friendlyRewardError(error))
+                }
+            _uiState.value = _uiState.value.copy(actionInProgress = false, spinning = false)
         }
     }
 
-    fun prepareCoinAd(onReady: (String) -> Unit) {
+    /** Called once the wheel has stopped and the result dialog is dismissed. */
+    fun consumeSpinOutcome() {
+        _uiState.value = _uiState.value.copy(spinOutcome = null)
+    }
+
+    /**
+     * Opens a single-use reward receipt for [placement] before an ad is shown. [onReady] receives
+     * the session id to claim after the ad's reward callback.
+     */
+    fun prepareAd(placement: RewardPlacement, theme: StoreTheme? = null, onReady: (String) -> Unit) {
         if (_uiState.value.actionInProgress) return
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true, errorMessage = null, rewardMessage = null, lastSpinReward = null)
-            runCatching { repository.beginRewardedCoinSession() }
+            _uiState.value = _uiState.value.copy(
+                actionInProgress = true, errorMessage = null, rewardMessage = null,
+                unlockingTheme = theme
+            )
+            runCatching { repository.beginRewardedCoinSession(placement, theme?.name) }
                 .onSuccess { session ->
                     _uiState.value = _uiState.value.copy(pendingAdSessionId = session)
                     onReady(session)
                 }
-                .onFailure { error -> _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error)) }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error), unlockingTheme = null)
+                }
             _uiState.value = _uiState.value.copy(actionInProgress = false)
         }
     }
 
+    /** Legacy entry point for the +200 coin ad. */
+    fun prepareCoinAd(onReady: (String) -> Unit) = prepareAd(RewardPlacement.POCKIT_COINS_200, onReady = onReady)
+
+    /** Claims a completed ad's reward: coins, a bonus spin or a theme, per the session's placement. */
     fun claimCoinAd(sessionId: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actionInProgress = true, errorMessage = null)
             runCatching { repository.claimRewardedCoinSession(sessionId) }
                 .onSuccess { result ->
-                    val left = result.remainingToday?.let { " · $it ad rewards left today" }.orEmpty()
-                    _uiState.value = _uiState.value.copy(
-                        progress = _uiState.value.progress.copy(coins = result.balance),
-                        rewardMessage = "+${result.reward} Pockit Coins added!$left",
-                        pendingAdSessionId = null,
-                        lastSpinReward = null
+                    val state = _uiState.value
+                    val progress = state.progress.copy(
+                        coins = result.balance,
+                        unlockedThemes = result.themeId?.let { state.progress.unlockedThemes + it } ?: state.progress.unlockedThemes,
+                        widgetUnlocked = state.progress.widgetUnlocked || result.widgetUnlocked
                     )
+                    if (result.widgetUnlocked) syncWidgetAccess(true)
+                    _uiState.value = when {
+                        result.segmentIndex != null -> state.copy(
+                            progress = progress,
+                            spinOutcome = SpinOutcome(System.nanoTime(), result.segmentIndex, result.reward, bonus = true),
+                            rewardMessage = result.remainingToday?.let { "$it bonus spins left today" }
+                        )
+                        result.widgetUnlocked -> state.copy(
+                            progress = progress,
+                            rewardMessage = "Home-screen widget unlocked!"
+                        )
+                        result.themeId != null -> state.copy(
+                            progress = progress,
+                            rewardMessage = "${StoreTheme.fromId(result.themeId).title} unlocked!"
+                        )
+                        else -> state.copy(
+                            progress = progress,
+                            rewardMessage = "+${result.reward} Pockit Coins added!" +
+                                result.remainingToday?.let { " · $it ad rewards left today" }.orEmpty()
+                        )
+                    }.copy(pendingAdSessionId = null)
                 }
                 .onFailure { error -> _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error)) }
-            _uiState.value = _uiState.value.copy(actionInProgress = false)
+            _uiState.value = _uiState.value.copy(actionInProgress = false, unlockingTheme = null)
+        }
+    }
+
+    /** Ad closed without a reward: clear any per-theme progress. */
+    fun cancelPendingAd() {
+        _uiState.value = _uiState.value.copy(unlockingTheme = null, pendingAdSessionId = null)
+    }
+
+    /** Buys [theme] with coins (server-validated), then applies it. */
+    fun unlockThemeWithCoins(theme: StoreTheme) {
+        if (_uiState.value.actionInProgress) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(actionInProgress = true, unlockingTheme = theme, errorMessage = null, rewardMessage = null)
+            runCatching { repository.unlockTheme(theme.name) }
+                .onSuccess { balance ->
+                    val progress = _uiState.value.progress
+                    _uiState.value = _uiState.value.copy(
+                        progress = progress.copy(coins = balance, unlockedThemes = progress.unlockedThemes + theme.name),
+                        rewardMessage = "${theme.title} unlocked and applied!"
+                    )
+                    ThemeSettings.setStoreTheme(PockitApplication.instance, theme.name)
+                }
+                .onFailure { error -> _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error)) }
+            _uiState.value = _uiState.value.copy(actionInProgress = false, unlockingTheme = null)
         }
     }
 
@@ -116,10 +228,15 @@ class GamificationViewModel(
     private fun friendlyRewardError(error: Throwable): String {
         val raw = error.message.orEmpty()
         return when {
-            raw.contains("already", true) -> "Today's spin is complete. Come back tomorrow."
+            error is SpinCooldownException -> "Your next free spin isn't ready yet."
+            raw.contains("bonus spin limit", true) -> "Today's bonus spins are used up. Come back tomorrow."
+            raw.contains("not enough coins", true) -> "You need more coins for this theme."
+            raw.contains("required level", true) -> "Level up to unlock this theme."
+            raw.contains("already", true) -> "This reward was already used."
             raw.contains("limit", true) -> "Today's rewarded-ad coin limit is complete."
-            raw.contains("unauthenticated", true) -> "Please sign in again."
+            raw.contains("unauthenticated", true) || raw.contains("sign in again", true) -> "Your session is refreshing. Please tap Unlock once more."
             raw.contains("not found", true) -> "Coin service is updating. Please try again shortly."
+            raw.contains("unavailable", true) || raw.contains("network", true) -> "You're offline. Connect to the internet and try again."
             else -> raw.ifBlank { "Reward could not be added. Please try again." }
         }
     }

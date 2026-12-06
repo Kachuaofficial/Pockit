@@ -8,6 +8,7 @@ import com.google.firebase.functions.FirebaseFunctionsException
 import com.invatech.pockit.data.gamification.GamificationProgress
 import com.invatech.pockit.data.gamification.CoinRewardResult
 import com.invatech.pockit.data.gamification.ReminderTone
+import com.invatech.pockit.data.gamification.RewardPlacement
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -27,7 +28,11 @@ class GamificationRepository(
      */
     private suspend fun prepareCallableCredentials(forceRefresh: Boolean) {
         val user = auth.currentUser ?: error("Please sign in again.")
-        user.getIdToken(forceRefresh).await()
+        // A restored Google session can have a user object while its cached token is
+        // no longer accepted by callable functions. Reload first, then warm a fresh
+        // token so purchases do not randomly look signed out.
+        runCatching { user.reload().await() }
+        user.getIdToken(true).await()
         runCatching {
             FirebaseAppCheck.getInstance().getAppCheckToken(forceRefresh).await()
         }
@@ -63,12 +68,21 @@ class GamificationRepository(
                         completedMissionIds = (snapshot.get("completedMissionIds") as? List<*>)
                             .orEmpty().filterIsInstance<String>().toSet(),
                         unlockedAchievements = (snapshot.get("unlockedAchievements") as? List<*>)
-                            .orEmpty().filterIsInstance<String>().toSet()
+                            .orEmpty().filterIsInstance<String>().toSet(),
+                        unlockedThemes = (snapshot.get("unlockedThemes") as? List<*>)
+                            .orEmpty().filterIsInstance<String>().toSet(),
+                        widgetUnlocked = snapshot.getBoolean("widgetUnlocked") == true ||
+                            snapshot.getBoolean("fullAccess") == true,
+                        spinNextAtMillis = snapshot.getLong("spinNextAtMillis") ?: 0,
+                        synced = true
                     )
                 )
             }
         }
         functions.getHttpsCallable("ensureGamificationProfile").call()
+            .addOnSuccessListener { result ->
+                ((result.data as? Map<*, *>)?.get("serverNowMillis") as? Number)?.let { ServerClock.sync(it.toLong()) }
+            }
             .addOnFailureListener { trySend(GamificationProgress()) }
         awaitClose { listener.remove() }
     }
@@ -78,29 +92,54 @@ class GamificationRepository(
         callAuthenticated("completeMoneyCheckIn")
     }
 
+    /** Free daily spin. The server picks the segment and enforces the 24-hour cooldown. */
     suspend fun spinCoinWheel(): CoinRewardResult {
         uid()
-        val result = callAuthenticated("spinCoinWheel")
-        return CoinRewardResult(
-            reward = (result["reward"] as? Number)?.toInt() ?: 0,
-            balance = (result["coins"] as? Number)?.toLong() ?: 0L
-        )
+        val result = try {
+            callAuthenticated("spinCoinWheel")
+        } catch (error: FirebaseFunctionsException) {
+            (error.details as? Map<*, *>)?.let { details ->
+                (details["serverNowMillis"] as? Number)?.let { ServerClock.sync(it.toLong()) }
+                (details["nextSpinAtMillis"] as? Number)?.let { throw SpinCooldownException(it.toLong()) }
+            }
+            throw error
+        }
+        (result["serverNowMillis"] as? Number)?.let { ServerClock.sync(it.toLong()) }
+        return result.toRewardResult()
     }
 
-    suspend fun beginRewardedCoinSession(): String {
+    suspend fun beginRewardedCoinSession(
+        placement: RewardPlacement = RewardPlacement.POCKIT_COINS_200,
+        themeId: String? = null
+    ): String {
         uid()
-        return callAuthenticated("beginRewardedCoinSession")["sessionId"] as? String
+        val data = buildMap<String, Any?> {
+            put("placement", placement.name)
+            if (themeId != null) put("themeId", themeId)
+        }
+        return callAuthenticated("beginRewardedCoinSession", data)["sessionId"] as? String
             ?: error("Reward session could not be created.")
     }
 
-    suspend fun claimRewardedCoinSession(sessionId: String): CoinRewardResult {
-        val result = callAuthenticated("claimRewardedCoinSession", mapOf("sessionId" to sessionId))
-        return CoinRewardResult(
-            reward = (result["reward"] as? Number)?.toInt() ?: 0,
-            balance = (result["coins"] as? Number)?.toLong() ?: 0L,
-            remainingToday = (result["remainingToday"] as? Number)?.toInt()
-        )
+    suspend fun claimRewardedCoinSession(sessionId: String): CoinRewardResult =
+        callAuthenticated("claimRewardedCoinSession", mapOf("sessionId" to sessionId)).toRewardResult()
+
+    /** Spends coins on a Store theme; the server checks the price and level gate. Returns the new balance. */
+    suspend fun unlockTheme(themeId: String): Long {
+        uid()
+        val result = callAuthenticated("unlockTheme", mapOf("themeId" to themeId))
+        return (result["coins"] as? Number)?.toLong() ?: 0L
     }
+
+    private fun Map<*, *>.toRewardResult() = CoinRewardResult(
+        reward = (this["reward"] as? Number)?.toInt() ?: 0,
+        balance = (this["coins"] as? Number)?.toLong() ?: 0L,
+        remainingToday = (this["remainingToday"] as? Number)?.toInt(),
+        segmentIndex = (this["segmentIndex"] as? Number)?.toInt(),
+        nextSpinAtMillis = (this["nextSpinAtMillis"] as? Number)?.toLong(),
+        themeId = this["themeId"] as? String,
+        widgetUnlocked = this["widgetUnlocked"] == true
+    )
 
     suspend fun sendPaymentReminder(friendId: String, amountPaise: Long, tone: ReminderTone) {
         require(amountPaise > 0)
@@ -109,4 +148,22 @@ class GamificationRepository(
             mapOf("friendId" to friendId, "amountPaise" to amountPaise, "templateId" to tone.name)
         )
     }
+}
+
+/** The free spin is still cooling down until [nextSpinAtMillis] (server time). */
+class SpinCooldownException(val nextSpinAtMillis: Long) : IllegalStateException("Your next free spin is not ready yet.")
+
+/**
+ * Server time estimate anchored to the monotonic clock, so countdowns ignore device clock changes.
+ * Before the first sync it falls back to the device clock; the server enforces the real cooldown.
+ */
+object ServerClock {
+    @Volatile private var offsetFromElapsed: Long? = null
+
+    fun sync(serverNowMillis: Long) {
+        offsetFromElapsed = serverNowMillis - android.os.SystemClock.elapsedRealtime()
+    }
+
+    fun now(): Long = offsetFromElapsed?.let { it + android.os.SystemClock.elapsedRealtime() }
+        ?: System.currentTimeMillis()
 }
