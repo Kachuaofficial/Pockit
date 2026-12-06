@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<!--
+  Pockit x Momo — 30 s vertical ad (1080x1920 @ 30 fps).
+  Every visual is a pure function of time: window.renderAt(seconds).
+  Open in a browser and add ?play to preview in real time; render.py captures frames.
+  All screen data below is DEMO data (no real user information).
+-->
+<html><head><meta charset="utf-8"><title>Pockit Momo ad</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#FFFBF2}
+body{font-family:'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;color:#1F1B16;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+#cam{position:absolute;inset:0;overflow:hidden;background:#FFFBF2}
+#glow{inset:0;background:radial-gradient(circle at 50% 60%,#FFE58D 0%,rgba(255,200,61,.45) 28%,rgba(255,251,242,0) 62%)}
+#rays{left:540px;top:1150px;width:2600px;height:2600px;margin:-1300px 0 0 -1300px;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,200,61,.20) 0deg 9deg,rgba(255,200,61,0) 9deg 18deg);
+  -webkit-mask-image:radial-gradient(circle,#000 0%,rgba(0,0,0,.6) 25%,transparent 55%)}
+#dots{inset:0;background-image:radial-gradient(rgba(31,27,22,.07) 2.5px,transparent 3px);background-size:44px 44px}
+
+/* captions */
+.cap{position:absolute;left:40px;width:1000px;text-align:center;font-weight:700;letter-spacing:-.02em;line-height:1.05;transform-origin:50% 50%}
+.hl{background:#FFC83D;border-radius:22px;padding:0 .22em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.stk{display:inline-block;background:#FFC83D;color:#1F1B16;border:7px solid #1F1B16;border-radius:30px;padding:0 .2em .04em;transform:rotate(-5deg);box-shadow:10px 10px 0 #1F1B16}
+.sub{font-weight:600;color:#5E554A;letter-spacing:-.01em}
+.num{display:inline-flex;align-items:center;justify-content:center;width:1.25em;height:1.25em;border-radius:50%;background:#1F1B16;color:#FFC83D;font-size:.62em;vertical-align:.18em;margin-right:.3em}
+
+/* notifications */
+.ntf{position:absolute;left:80px;width:920px;height:156px;background:#fff;border-radius:40px;box-shadow:0 18px 40px rgba(31,27,22,.13),0 0 0 2px rgba(31,27,22,.05);
+  display:flex;align-items:center;padding:0 34px;gap:28px}
+.ntf .ic{width:92px;height:92px;border-radius:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:44px;flex:none}
+.ntf .tx{flex:1;min-width:0}
+.ntf .t1{font-size:40px;font-weight:700;letter-spacing:-.01em}
+.ntf .t2{font-size:32px;color:#5E554A;margin-top:2px}
+.ntf .tm{font-size:28px;color:#8C8376;align-self:flex-start;margin-top:34px}
+
+/* phone */
+#phone{left:310px;top:590px;width:600px;height:1300px;border-radius:88px;background:#1F1B16;padding:16px;box-shadow:0 40px 80px rgba(31,27,22,.28)}
+#screen{width:568px;height:1268px;border-radius:72px;overflow:hidden;background:#F5F2EA;position:relative}
+#scaler{position:absolute;left:0;top:0;width:390px;height:870px;transform-origin:0 0;transform:scale(1.45641)}
+#strip{position:absolute;left:0;top:0;width:1560px;height:870px}
+.scr{position:absolute;top:0;width:390px;height:870px;background:#F5F2EA;padding:0 20px;overflow:hidden}
+.sb{height:46px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px;padding:4px 8px 0}
+.sb i{display:inline-block;width:16px;height:10px;margin-left:4px;background:#1F1B16;border-radius:2px}
+.eyebrow{font-size:12.5px;letter-spacing:.12em;color:#6B6459;font-weight:600;margin-top:14px}
+.h1{font-size:38px;font-weight:600;letter-spacing:-.03em;margin-top:2px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:19px;font-weight:600}
+.topbar .bk{width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+.timer{font-size:13px;font-weight:700;background:#1F1B16;color:#FFC83D;border-radius:20px;padding:5px 11px}
+.amt{text-align:center;font-size:64px;font-weight:600;letter-spacing:-.03em;margin:34px 0 4px;height:80px}
+.amt .rs{color:#8C8376;margin-right:4px}
+.caret{display:inline-block;width:3px;height:54px;background:#1F1B16;vertical-align:-6px;margin-left:3px}
+.lbl{font-size:13px;color:#6B6459;font-weight:600;margin:18px 4px 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:9px 15px;border-radius:20px;background:#fff;font-size:15px;font-weight:600;border:1.5px solid #E4DED2}
+.chip.on{background:#F1CF55;border-color:#F1CF55}
+.field{background:#fff;border-radius:18px;padding:11px 16px;margin-top:10px}
+.flab{font-size:12px;color:#6B6459;font-weight:600}
+.fval{font-size:17px;font-weight:600;min-height:23px;margin-top:2px}
+.btn{margin-top:18px;height:54px;border-radius:28px;background:#F1CF55;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
+.toast{margin-top:14px;background:#DDEBDF;color:#2F6B47;border-radius:18px;padding:12px 16px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:10px}
+.toast b{width:26px;height:26px;border-radius:50%;background:#3E7D5A;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.sum{margin-top:16px;background:#ECE8DF;border-radius:26px;padding:16px 20px;display:flex}
+.sum>div{flex:1}
+.slab{font-size:14px;color:#6B6459}
+.sval{font-size:30px;font-weight:600;letter-spacing:-.02em}
+.green{color:#3E7D5A}.red{color:#B94A3E}
+.card{background:#fff;border-radius:26px;padding:16px 16px 6px;margin-top:14px}
+.ctl{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.cic{width:46px;height:46px;border-radius:14px;background:#F1CF55;display:flex;align-items:center;justify-content:center}
+.ct1{font-size:19px;font-weight:600}.ct2{font-size:13px;color:#6B6459}
+.row{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:16px;margin:0 -8px}
+.av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:none}
+.rn{flex:1}.rn1{font-size:16px;font-weight:600}.rn2{font-size:12.5px;color:#6B6459}
+.ra{font-size:13px;text-align:right;color:#6B6459}.ra b{display:block;font-size:17px}
+.plum{margin-top:16px;background:#432B40;color:#fff;border-radius:28px;padding:18px 20px}
+.plum .k{font-size:15px;opacity:.9}
+.plum .v{font-size:52px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.plum .v small{font-size:20px;opacity:.75;font-weight:500}
+.bar{height:9px;border-radius:9px;background:rgba(255,255,255,.18);margin:10px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#F1CF55;border-radius:9px}
+.plum .ft{display:flex;justify-content:space-between;font-size:13px;opacity:.85}
+.ringwrap{display:flex;align-items:center;gap:16px;padding:4px 0 12px}
+.lg{flex:1;font-size:13.5px}
+.lg div{display:flex;align-items:center;gap:8px;margin:5px 0}
+.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.lg span{flex:1;color:#5E554A}.lg b{font-weight:600}
+.coinpill{display:flex;align-items:center;gap:6px;background:#fff;border-radius:20px;padding:6px 12px 6px 6px;font-weight:700;font-size:15px}
+.coin{width:22px;height:22px;border-radius:50%;background:#FFC83D;border:2px solid #D99A12;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#7A4E00;font-weight:800}
+#wheelBox{position:relative;width:310px;height:310px;margin:22px auto 0}
+#wheel{position:absolute;inset:0}
+#pointer{position:absolute;left:50%;top:-12px;margin-left:-16px;width:32px;height:38px}
+#hub{position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;background:#1F1B16;color:#FFC83D;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;border:5px solid #fff}
+
+/* stickers / bubble / end card */
+.sticker{position:absolute;background:#fff;border:6px solid #1F1B16;border-radius:40px;box-shadow:10px 10px 0 #1F1B16;font-weight:700;display:flex;align-items:center;gap:22px;padding:22px 34px}
+#bubble{position:absolute;background:#fff;border:6px solid #1F1B16;border-radius:44px;padding:22px 34px;font-weight:700;font-size:46px;letter-spacing:-.01em;white-space:nowrap;box-shadow:8px 8px 0 #1F1B16;transform-origin:10% 100%}
+#bubble:after{content:"";position:absolute;left:46px;bottom:-34px;width:40px;height:40px;background:#fff;border-right:6px solid #1F1B16;border-bottom:6px solid #1F1B16;transform:skewY(30deg) rotate(30deg)}
+#badge{position:absolute;width:480px;height:144px;background:#000;border-radius:26px;border:3px solid #A6A6A6;display:flex;align-items:center;padding:0 30px;gap:22px;color:#fff}
+#badge .b1{font-size:24px;letter-spacing:.06em;font-weight:600}
+#badge .b2{font-size:54px;font-weight:600;letter-spacing:-.01em;line-height:1}
+#icon{position:absolute;width:230px;height:230px;border-radius:56px;box-shadow:0 24px 50px rgba(31,27,22,.25);overflow:hidden;background:#fff}
+#icon img{width:100%;height:100%}
+#word{position:absolute;left:0;width:1080px;text-align:center;font-size:150px;font-weight:700;letter-spacing:-.04em}
+#free{position:absolute;background:#432B40;color:#FFC83D;font-weight:800;font-size:60px;border-radius:60px;padding:8px 46px;letter-spacing:.04em}
+#chev{position:absolute;font-size:90px;font-weight:800;color:#1F1B16;letter-spacing:-.25em}
+</style></head><body>
+<div id="cam">
+  <div id="dots" class="abs"></div>
+  <div id="glow" class="abs"></div>
+  <div id="rays" class="abs"></div>
+
+  <!-- S2 notifications (demo) -->
+  <div class="ntf" id="n1"><div class="ic" style="background:#FDE1DA;color:#B94A3E">⌂</div><div class="tx"><div class="t1">Rent due today</div><div class="t2">₹12,000 · Pay before 6 PM</div></div><div class="tm">now</div></div>
+  <div class="ntf" id="n2"><div class="ic" style="background:#E6DDF3;color:#432B40">R</div><div class="tx"><div class="t1">Rahul</div><div class="t2">bhai paise do yaar 🙏</div></div><div class="tm">now</div></div>
+  <div class="ntf" id="n3"><div class="ic" style="background:#FFF1C2;color:#8A5A00">₹</div><div class="tx"><div class="t1">EMI tomorrow</div><div class="t2">₹4,500 auto-debit · Bike loan</div></div><div class="tm">now</div></div>
+
+  <!-- S4 phone with recreated Pockit screens (demo data) -->
+  <div id="phone" class="abs"><div id="screen"><div id="scaler"><div id="strip">
+    <!-- A: Add expense -->
+    <div class="scr" style="left:0">
+      <div class="sb"><span>9:41</span><span><i></i><i></i><i style="width:22px"></i></span></div>
+      <div class="topbar"><span class="bk">←</span><span>Add expense</span><span class="timer" id="aTimer">0.0s</span></div>
+      <div class="amt"><span class="rs">₹</span><span id="aAmt"></span><span class="caret" id="aCaret"></span></div>
+      <div class="lbl">Category</div>
+      <div class="chips"><span class="chip" id="chFood">🍜 Food</span><span class="chip">Travel</span><span class="chip">Shopping</span><span class="chip">Bills</span></div>
+      <div class="field"><div class="flab">Note</div><div class="fval" id="aNote"></div></div>
+      <div class="field"><div class="flab">Paid via</div><div class="fval">UPI · Today</div></div>
+      <div class="btn" id="aSave">Save expense</div>
+      <div class="toast" id="aToast"><b>✓</b>Saved · ₹240 on Food</div>
+    </div>
+    <!-- B: Groups / Friends -->
+    <div class="scr" style="left:390px">
+      <div class="sb"><span>9:41</span><span><i></i><i></i><i style="width:22px"></i></span></div>
+      <div class="eyebrow">BETTER, TOGETHER</div><div class="h1">Groups</div>
+      <div class="sum"><div><div class="slab">You'll get back</div><div class="sval green">₹1,850</div></div><div><div class="slab">You owe</div><div class="sval red">₹150</div></div></div>
+      <div class="card">
+        <div class="ctl"><div class="cic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#1F1B16"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9" r="2.8"/><path d="M2 19c0-3.6 3.2-5.6 7-5.6s7 2 7 5.6z"/><path d="M15.5 13.6c3.5-.4 6.5 1.3 6.5 4.6h-4.6c0-1.8-.7-3.4-1.9-4.6z"/></svg></div><div><div class="ct1">Friends &amp; Udhaar</div><div class="ct2">Small loans. Clear friendships.</div></div></div>
+        <div class="row" id="bR1"><div class="av" style="background:#F1CF55">R</div><div class="rn"><div class="rn1">Rahul</div><div class="rn2">Goa trip · cab</div></div><div class="ra green">owes you<b>₹1,200</b></div></div>
+        <div class="row" id="bR2"><div class="av" style="background:#E6DDF3">P</div><div class="rn"><div class="rn1">Priya</div><div class="rn2">Movie night</div></div><div class="ra green">owes you<b>₹650</b></div></div>
+        <div class="row" id="bR3"><div class="av" style="background:#FDE1DA">A</div><div class="rn"><div class="rn1">Aman</div><div class="rn2">Lunch split</div></div><div class="ra red">you owe<b>₹150</b></div></div>
+      </div>
+    </div>
+    <!-- C: Money tools / budget -->
+    <div class="scr" style="left:780px">
+      <div class="sb"><span>9:41</span><span><i></i><i></i><i style="width:22px"></i></span></div>
+      <div class="eyebrow">DEC · YOUR PLAN</div><div class="h1">Money tools</div>
+      <div class="plum"><div class="k">Safe to spend today</div><div class="v"><span id="cSafe">₹0</span> <small>/day</small></div>
+        <div class="bar"><i id="cBar" style="width:0"></i></div><div class="ft"><span>Spent ₹11,600</span><span>₹8,400 left of ₹20,000</span></div></div>
+      <div class="card" style="padding-bottom:12px">
+        <div class="ct1" style="margin-bottom:6px">Monthly budget</div>
+        <div class="ringwrap">
+          <svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="58" fill="none" stroke="#ECE8DF" stroke-width="18"/><g id="ring" transform="rotate(-90 75 75)"></g>
+            <text x="75" y="76" text-anchor="middle" font-size="30" font-weight="700" fill="#1F1B16" id="ringPct">0%</text><text x="75" y="98" text-anchor="middle" font-size="12" fill="#6B6459">used</text></svg>
+          <div class="lg"><div><i style="background:#F1CF55"></i><span>Food</span><b>₹4,800</b></div><div><i style="background:#432B40"></i><span>Travel</span><b>₹2,900</b></div><div><i style="background:#F48F76"></i><span>Bills</span><b>₹2,400</b></div><div><i style="background:#B9A5DD"></i><span>Fun</span><b>₹1,500</b></div></div>
+        </div>
+      </div>
+    </div>
+    <!-- D: Daily spin -->
+    <div class="scr" style="left:1170px">
+      <div class="sb"><span>9:41</span><span><i></i><i></i><i style="width:22px"></i></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">DAILY REWARD</div><div class="h1">Spin &amp; win</div></div><div class="coinpill"><span class="coin">₹</span><span id="dCoins">1,250</span></div></div>
+      <div id="wheelBox"><svg id="wheel" viewBox="-160 -160 320 320"></svg>
+        <svg id="pointer" viewBox="0 0 32 38"><path d="M16 36 L3 6 Q16 -2 29 6 Z" fill="#1F1B16" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+        <div id="hub">SPIN</div></div>
+      <div class="btn" id="dBtn" style="margin-top:24px;background:#1F1B16;color:#FFC83D">Spin now · 1 free spin</div>
+    </div>
+  </div></div></div></div>
+
+  <!-- Momo (single instance, built from mascot.svg parts) -->
+  <div id="momo" class="abs" style="transform-origin:50% 88.3%">
+  <svg id="momoSvg" width="100%" height="100%" viewBox="0 0 512 512" overflow="visible">
+    <defs>
+      <linearGradient id="mBody" x1="145" y1="70" x2="392" y2="417" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF4BC"/><stop offset=".57" stop-color="#FFE58D"/><stop offset="1" stop-color="#FFC95B"/></linearGradient>
+      <linearGradient id="mFeet" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFD16B"/><stop offset="1" stop-color="#FFE9A4"/></linearGradient>
+      <linearGradient id="mShine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFDF2"/><stop offset="1" stop-color="#FFFDF2" stop-opacity=".65"/></linearGradient>
+    </defs>
+    <ellipse id="mShadow" cx="262" cy="452" rx="150" ry="18" fill="#1F1B16" opacity=".12"/>
+    <g id="mWave" fill="none" stroke="#512C23" stroke-width="7" stroke-linecap="round">
+      <path d="M478 168 l22 -26"/><path d="M490 200 l32 -6"/><path d="M462 148 l6 -32"/>
+    </g>
+    <g id="feet-group" fill="url(#mFeet)" stroke="#512C23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M162 375 C148 395 145 428 157 442 C172 461 199 447 213 419 L227 388 Z"/>
+      <path d="M320 387 C315 410 321 445 341 449 C363 453 378 426 376 389 Z"/>
+    </g>
+    <path id="silhouette" fill="url(#mBody)" stroke="#512C23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" d="M158 149 C145 154 127 156 123 144 C115 119 151 80 190 62 C249 34 322 41 366 76 C413 113 428 173 416 231 C434 212 452 204 465 216 C483 232 464 270 425 295 C417 340 391 378 355 397 C313 420 260 426 208 415 C156 405 120 378 108 341 C102 324 100 305 102 285 C77 272 53 248 58 228 C64 206 91 211 115 231 C122 197 137 166 158 149 Z"/>
+    <path id="belly-shade" fill="#F7AE3C" opacity=".24" d="M407 160 C418 198 411 228 401 253 C417 234 446 215 458 222 C469 230 456 258 420 281 C412 329 387 366 351 388 C313 410 260 416 211 405 C167 396 137 376 122 347 C167 376 219 384 276 369 C351 349 389 276 407 160 Z"/>
+    <g id="arm-details" fill="none" stroke="#512C23" stroke-width="8" stroke-linecap="round"><path d="M115 231 C123 237 130 244 136 251"/><path d="M416 231 C408 240 402 248 398 256"/></g>
+    <g id="highlights" fill="url(#mShine)">
+      <path d="M273 65 C300 61 334 70 352 87 C363 97 356 108 345 105 C325 99 306 86 280 82 C265 80 262 68 273 65 Z"/>
+      <ellipse cx="369" cy="115" rx="10" ry="13" transform="rotate(-34 369 115)"/>
+      <path d="M82 226 C92 224 105 232 112 240 C116 247 110 251 104 247 C94 239 85 236 79 236 C73 235 75 228 82 226 Z" opacity=".75"/>
+    </g>
+    <g id="face">
+      <g id="eN"><ellipse cx="208" cy="224" rx="9.8" ry="11" fill="#512C23" transform="rotate(-8 208 224)"/><ellipse cx="319" cy="210" rx="9.8" ry="11" fill="#512C23" transform="rotate(-8 319 210)"/>
+        <circle cx="205" cy="220" r="2.5" fill="#FFF3C5" opacity=".85"/><circle cx="316" cy="206" r="2.5" fill="#FFF3C5" opacity=".85"/></g>
+      <g id="eB" fill="none" stroke="#512C23" stroke-width="7" stroke-linecap="round"><path d="M197 226 Q208 232 219 224"/><path d="M308 212 Q319 218 330 210"/></g>
+      <g id="eS"><circle cx="207" cy="222" r="23" fill="#fff" stroke="#512C23" stroke-width="5"/><circle cx="319" cy="207" r="23" fill="#fff" stroke="#512C23" stroke-width="5"/>
+        <circle id="pL" cx="207" cy="224" r="8" fill="#512C23"/><circle id="pR" cx="319" cy="209" r="8" fill="#512C23"/></g>
+      <g id="eH" fill="none" stroke="#512C23" stroke-width="9" stroke-linecap="round"><path d="M193 230 Q207 206 222 228"/><path d="M304 215 Q318 192 334 213"/></g>
+      <g id="mS"><path d="M246 241 C258 242 278 239 287 232 C291 250 289 266 278 273 C264 282 251 269 246 241 Z" fill="#512C23" stroke="#512C23" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M258 259 C266 250 279 250 285 255 C283 264 278 270 272 270 C266 270 261 266 258 259 Z" fill="#FF967F"/></g>
+      <g id="mO"><ellipse cx="268" cy="262" rx="15" ry="22" fill="#512C23"/><ellipse cx="268" cy="274" rx="9" ry="7" fill="#FF967F"/></g>
+      <g id="mW"><path d="M240 262 l9 -9 l9 9 l9 -9 l9 9 l9 -9 l9 9" fill="none" stroke="#512C23" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="mB"><path d="M232 238 C252 246 286 242 304 228 C310 258 300 284 276 290 C252 296 236 274 232 238 Z" fill="#512C23" stroke="#512C23" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M250 272 C262 260 284 260 294 268 C290 280 282 287 272 287 C262 287 254 282 250 272 Z" fill="#FF967F"/></g>
+      <g id="blush" fill="none" stroke="#F48F76" stroke-width="8.5" stroke-linecap="round"><path d="M171 247 l-4 9 M184 246 l-4 9"/><path d="M342 230 l-4 9 M355 228 l-4 9"/></g>
+    </g>
+    <g id="sweat" fill="#9FD8F5" stroke="#512C23" stroke-width="5" stroke-linejoin="round">
+      <path id="sw1" d="M392 120 C384 134 380 142 380 150 C380 160 388 166 396 166 C404 166 412 160 412 150 C412 142 404 134 392 120 Z"/>
+      <path id="sw2" d="M128 168 C122 178 119 184 119 190 C119 197 125 202 131 202 C137 202 143 197 143 190 C143 184 136 178 128 168 Z"/>
+    </g>
+    <g id="wallet">
+      <path d="M168 300 L190 262 Q196 252 208 256 L330 284 L344 300 Z" fill="#432B40" stroke="#1F1B16" stroke-width="7" stroke-linejoin="round"/>
+      <rect x="146" y="294" width="228" height="112" rx="22" fill="#1F1B16"/>
+      <rect x="158" y="292" width="204" height="18" rx="9" fill="#3A322A"/>
+      <rect x="160" y="318" width="200" height="76" rx="14" fill="none" stroke="#FFF1C2" stroke-width="3" stroke-dasharray="8 8" opacity=".55"/>
+      <circle cx="350" cy="352" r="11" fill="#FFC83D"/>
+      <text x="252" y="372" text-anchor="middle" font-size="52" font-weight="700" fill="#FFF1C2" opacity=".9" font-family="Segoe UI">₹0</text>
+    </g>
+  </svg></div>
+
+  <canvas id="fx" class="abs" width="1080" height="1920" style="left:0;top:0"></canvas>
+
+  <div class="sticker" id="bStk" style="font-size:46px"><div class="av" style="width:84px;height:84px;font-size:38px;background:#F1CF55">R</div><div>Rahul owes you<br><span style="color:#3E7D5A;font-size:64px">₹1,200</span></div></div>
+  <div class="sticker" id="dWin" style="font-size:70px;padding:18px 40px"><span class="coin" style="width:70px;height:70px;font-size:36px;border-width:5px">₹</span>+50 coins!</div>
+  <div id="bubble"></div>
+
+  <div id="caps"></div>
+
+  <!-- end card -->
+  <div id="icon"><img src="assets/app_icon.png" alt=""></div>
+  <div id="word">Pockit</div>
+  <div id="free">FREE</div>
+  <div id="chev">›››</div>
+  <!-- PLACEHOLDER Play badge: replace with the official "Get it on Google Play" badge before publishing -->
+  <div id="badge"><svg width="78" height="86" viewBox="0 0 78 86"><path d="M8 6 L70 43 L8 80 Z" fill="#FFC83D" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M8 6 L44 43 L8 80" fill="none" stroke="#432B40" stroke-width="5" stroke-linejoin="round"/></svg>
+    <div><div class="b1">GET IT ON</div><div class="b2">Google Play</div></div></div>
+</div>
+
+<script>
+const D = 30, FPS = 30;
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const oCub = k => 1 - Math.pow(1 - k, 3);
+const iCub = k => k * k * k;
+const ioCub = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const oBack = k => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const oQuart = k => 1 - Math.pow(1 - k, 4);
+function rnd(i) { let x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const show = (el, o) => { el.style.opacity = o; el.style.visibility = o > 0.001 ? 'visible' : 'hidden'; };
+// window in/out with pop (returns {o, s})
+function pop(t, a, b, dur = .32, outDur = .25) {
+  if (t < a || t > b + outDur) return { o: 0, s: .6, y: 0 };
+  const ki = prog(t, a, a + dur), ko = prog(t, b, b + outDur);
+  return { o: clamp(ki * 3) * (1 - ko), s: lerp(.55, 1, oBack(ki)) * (1 - .08 * ko), y: -40 * iCub(ko) };
+}
+
+/* ---------- captions ---------- */
+const CAPS = [
+  ['Month end aate hi', 300, 80, .45, 3.8],
+  ['paisa <span class="stk">GAYAB?</span>', 410, 132, .85, 3.8],
+  ['Kharche yaad nahi.', 250, 70, 4.05, 7.85],
+  ['Dosto ka hisaab gadbad.', 345, 70, 5.2, 7.85],
+  ['Budget? <span class="hl">Kaunsa budget?</span>', 440, 70, 6.62, 7.85],
+  ['Meet Momo,', 290, 136, 8.95, 11.9],
+  ['your <span class="hl">pocket-money buddy!</span>', 450, 74, 9.35, 11.9],
+  ['<span class="num">1</span>Add expense in <span class="hl">5 seconds</span>', 300, 70, 12.3, 14.85],
+  ['<span class="sub">Tap. Type. Done.</span>', 400, 46, 12.5, 14.85],
+  ['<span class="num">2</span>Split with <span class="hl">friends</span>', 300, 70, 15.1, 17.85],
+  ['<span class="sub">Dosto ka hisaab, sorted.</span>', 400, 46, 15.3, 17.85],
+  ['<span class="num">3</span>Budget that <span class="hl">talks back</span>', 300, 70, 18.1, 20.85],
+  ['<span class="sub">Know what is safe to spend today.</span>', 400, 46, 18.3, 20.85],
+  ['<span class="num">4</span>Daily <span class="hl">spin wheel</span>', 300, 70, 21.1, 23.85],
+  ['<span class="sub">Win coins every single day.</span>', 400, 46, 21.3, 23.85],
+  ['Download <span class="hl">Pockit</span>', 290, 108, 24.6, 26.85],
+  ['from Play Store', 430, 76, 24.9, 26.85],
+  ['Download Pockit from Play Store', 742, 56, 27.45, 99],
+];
+const capEls = CAPS.map(c => { const d = document.createElement('div'); d.className = 'cap'; d.innerHTML = c[0];
+  d.style.top = c[1] + 'px'; d.style.fontSize = c[2] + 'px'; $('caps').appendChild(d); return d; });
+
+/* ---------- wheel ---------- */
+const WL = ['10', '25', '50', '5', '100', '20', '15', '30'];
+const WC = ['#FFC83D', '#FFFBF2', '#432B40', '#FFF1C2', '#F48F76', '#FFFBF2', '#B9A5DD', '#FFF1C2'];
+(function buildWheel() {
+  let s = '';
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i * 45 - 22.5 - 90) * Math.PI / 180, a1 = (i * 45 + 22.5 - 90) * Math.PI / 180, r = 150;
+    s += `<path d="M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z" fill="${WC[i]}" stroke="#1F1B16" stroke-width="4"/>`;
+    s += `<text transform="rotate(${i * 45}) translate(0 -100)" text-anchor="middle" dominant-baseline="middle" font-size="26" font-weight="800" fill="${WC[i] === '#432B40' ? '#FFC83D' : '#1F1B16'}">${WL[i]}</text>`;
+  }
+  s += '<circle r="152" fill="none" stroke="#1F1B16" stroke-width="8"/>';
+  for (let i = 0; i < 16; i++) { const a = i * 22.5 * Math.PI / 180; s += `<circle cx="${143 * Math.sin(a)}" cy="${-143 * Math.cos(a)}" r="4" fill="#fff"/>`; }
+  $('wheel').innerHTML = s;
+})();
+// spin: lands on index 2 ("50"): rotation ≡ 270 (mod 360)
+const SPIN0 = 21.35, SPIN1 = 23.0, SPINR = 5 * 360 + 270 - 9;
+const wheelRot = t => SPINR * oQuart(prog(t, SPIN0, SPIN1));
+
+/* ---------- ring ---------- */
+const RSEG = [[.24, '#F1CF55'], [.145, '#432B40'], [.12, '#F48F76'], [.075, '#B9A5DD']];
+const CIRC = 2 * Math.PI * 58;
+$('ring').innerHTML = RSEG.map((_, i) => `<circle id="rs${i}" cx="75" cy="75" r="58" fill="none" stroke-width="18" stroke="${RSEG[i][1]}"/>`).join('');
+
+/* ---------- Momo state ---------- */
+function blinkAt(t, times) { return times.some(b => t >= b && t < b + .13); }
+function hop(t, a, d, h) { if (t < a || t > a + d) return 0; return Math.sin(Math.PI * (t - a) / d) * h; }
+function squashAfter(t, a, amt = .14, d = .22) { // landing squash, returns [sx,sy]
+  if (t < a || t > a + d) return [1, 1]; const k = (t - a) / d, e = Math.sin(Math.PI * k) * amt * (1 - k * .5);
+  return [1 + e, 1 - e];
+}
+function momoAt(t) {
+  let s = { x: 540, feet: 1620, size: 640, rot: 0, sx: 1, sy: 1, eyes: 'N', mouth: 'S', sweat: 0, wallet: 0, wave: 0, look: 0, o: 1 };
+  const mix = (a, b, k) => { for (const key of ['x', 'feet', 'size']) s[key] = lerp(a[key], b[key], k); };
+  const P1 = { x: 540, feet: 1620, size: 640 }, P2 = { x: 540, feet: 1680, size: 500 }, P3 = { x: 540, feet: 1610, size: 640 },
+    P4 = { x: 178, feet: 1660, size: 340 }, P5 = { x: 540, feet: 1560, size: 600 }, P6 = { x: 262, feet: 1650, size: 430 };
+  if (t < 4) {
+    Object.assign(s, P1); s.wallet = 1;
+    const k = prog(t, 0, .35); const sc = lerp(.55, 1, oBack(k)); s.sx = sc; s.sy = sc;
+    if (t >= .45) { s.eyes = 'S'; s.mouth = 'O'; }
+    s.feet -= hop(t, .5, .36, 90);
+    if (t > .45 && t < .5) { s.sx = 1.1; s.sy = .9; } else if (t >= .5 && t < .86) { s.sx = .93; s.sy = 1.08; }
+    const [a, b] = squashAfter(t, .86, .16); s.sx *= a; s.sy *= b;
+    if (t > .86) { s.x += Math.sin(t * 55) * 6 * Math.max(.25, 1 - (t - .86)); s.rot = Math.sin(t * 7) * 3; }
+    s.sweat = t > 1.1 ? 1 : 0; s.look = Math.sin(t * 3) * 4;
+    if (t > 3.82) { mix(P1, P2, ioCub(prog(t, 3.82, 4.15))); s.wallet = t < 3.95 ? 1 : 0; }
+  } else if (t < 8.25) {
+    Object.assign(s, P2); s.eyes = 'S'; s.sweat = 1;
+    s.mouth = Math.floor(t * 4) % 2 ? 'O' : 'W';
+    s.x += Math.sin(t * 46) * 7; s.rot = Math.sin(t * 9) * 5;
+    for (const a of [4.3, 5.1, 5.9]) { s.feet -= hop(t, a, .2, 40); }
+    s.look = [4.3, 5.1, 5.9].reduce((v, a, i) => t > a ? [-8, 8, 0][i] : v, 0);
+    if (t < 4.15) mix(P1, P2, ioCub(prog(t, 3.82, 4.15)));
+    if (t > 7.9) { s.feet += 700 * iCub(prog(t, 7.9, 8.25)); s.sx = .92; s.sy = 1.1; }
+  } else if (t < 12.5) {
+    Object.assign(s, P3); s.mouth = (t > 9.0 && t < 11.4 && Math.floor(t * 7) % 2) ? 'O' : 'B'; s.eyes = 'H';
+    const k = prog(t, 8.3, 8.8);
+    if (t < 8.8) { s.feet = lerp(2350, 1610, k) - Math.sin(Math.PI * k) * 380; s.sx = .86; s.sy = 1.17; }
+    let [a, b] = squashAfter(t, 8.8, .2, .2); s.sx *= a; s.sy *= b;
+    s.feet -= hop(t, 9.0, .3, 90);
+    [a, b] = squashAfter(t, 9.3, .1, .2); s.sx *= a; s.sy *= b;
+    if (t > 9.4) { s.wave = t < 11.1 ? 1 : 0; s.rot = t < 11.1 ? Math.sin((t - 9.4) * Math.PI * 4) * 8 : 0; s.sy *= 1 + .02 * Math.sin(t * 6); }
+    if (t > 11.1) { s.eyes = blinkAt(t, [11.5]) ? 'B' : 'N'; s.mouth = 'S'; }
+    if (t > 12.0) mix(P3, P4, ioCub(prog(t, 12.0, 12.5)));
+  } else if (t < 24.6) {
+    Object.assign(s, P4); s.sy = 1 + .025 * Math.sin(t * 5); s.eyes = blinkAt(t, [13.6, 17.4, 20.6, 22.2]) ? 'B' : 'N';
+    for (const a of [12.6, 12.85, 13.1, 13.35, 14.1]) { s.sy *= 1 - .05 * Math.sin(Math.PI * clamp((t - a) / .15)); }
+    for (const a of [14.3, 16.0, 23.05]) {
+      if (t > a && t < a + 1.0) { s.eyes = 'H'; s.mouth = 'B'; s.feet -= hop(t, a, .38, 70); const [x, y] = squashAfter(t, a + .38, .15); s.sx *= x; s.sy *= y; }
+    }
+    if (t > 19.2 && t < 20.6) { s.rot = 6; s.mouth = Math.floor(t * 7) % 2 ? 'B' : 'S'; }
+    if (t > 21.3 && t < 23.0) { s.look = 7; s.rot = Math.sin(t * 10) * 2; }
+    if (t > 24.0) mix(P4, P5, ioCub(prog(t, 24.0, 24.6)));
+  } else if (t < 27.6) {
+    Object.assign(s, P5); s.eyes = 'H'; s.mouth = 'B';
+    const bt = (t - 24.6) / .5, ph = bt - Math.floor(bt);
+    s.rot = Math.sin(bt * Math.PI) * 10; s.feet -= Math.sin(ph * Math.PI) * 55;
+    const e = Math.max(0, .12 * (1 - ph * 4)); s.sx = 1 + e; s.sy = 1 - e;
+    if (t > 26.5 && t < 27.35) s.mouth = Math.floor(t * 7) % 2 ? 'B' : 'O';
+    if (t > 27.0) { const k = ioCub(prog(t, 27.0, 27.6)); mix(P5, P6, k); s.rot *= (1 - k); }
+  } else {
+    Object.assign(s, P6); s.mouth = 'B'; s.eyes = blinkAt(t, [28.6]) ? 'B' : 'N'; s.wave = 1;
+    s.rot = 9 + Math.sin(t * Math.PI * 4) * 3; s.look = 7;
+    s.feet -= Math.abs(Math.sin(t * Math.PI * 2)) * 18;
+  }
+  if (t < 0.02) s.o = 0;
+  return s;
+}
+const FACE = { eyes: ['eN', 'eB', 'eS', 'eH'], mouth: ['mS', 'mO', 'mW', 'mB'] };
+function drawMomo(t) {
+  const s = momoAt(t), m = $('momo');
+  m.style.width = m.style.height = s.size + 'px';
+  m.style.left = (s.x - s.size / 2) + 'px'; m.style.top = (s.feet - .883 * s.size) + 'px';
+  m.style.transform = `rotate(${s.rot}deg) scale(${s.sx},${s.sy})`; m.style.opacity = s.o;
+  for (const id of FACE.eyes) $(id).style.display = id === 'e' + s.eyes ? '' : 'none';
+  for (const id of FACE.mouth) $(id).style.display = id === 'm' + s.mouth ? '' : 'none';
+  $('face').setAttribute('transform', `translate(${s.look} 0)`);
+  $('pL').setAttribute('cy', 224 + Math.sin(t * 13) * 2); $('pR').setAttribute('cy', 209 + Math.sin(t * 13) * 2);
+  $('sweat').style.display = s.sweat ? '' : 'none';
+  $('sw1').setAttribute('transform', `translate(0 ${((t * 60) % 30)})`);
+  $('sw2').setAttribute('transform', `translate(0 ${((t * 50 + 12) % 26)})`);
+  $('wallet').style.display = s.wallet ? '' : 'none';
+  $('wallet').setAttribute('transform', `rotate(${t > .45 ? Math.sin(t * 22) * 5 : 0} 260 340)`);
+  $('mWave').style.display = s.wave && Math.floor(t * 6) % 2 ? '' : 'none';
+  $('mShadow').setAttribute('rx', 150 * clamp(1 - (1620 - s.feet) / 900, .4, 1.2));
+  return s;
+}
+
+/* ---------- particles (canvas) ---------- */
+const fx = $('fx').getContext('2d');
+function coin(x, y, r, rot, a = 1) {
+  fx.save(); fx.globalAlpha = a; fx.translate(x, y); fx.rotate(rot); fx.scale(Math.abs(Math.cos(rot * 1.7)) * .6 + .4, 1);
+  fx.beginPath(); fx.arc(0, 0, r, 0, 7); fx.fillStyle = '#FFC83D'; fx.fill(); fx.lineWidth = r * .16; fx.strokeStyle = '#C98A0C'; fx.stroke();
+  fx.beginPath(); fx.arc(0, 0, r * .72, 0, 7); fx.lineWidth = r * .07; fx.strokeStyle = '#E8AA22'; fx.stroke();
+  fx.fillStyle = '#7A4E00'; fx.font = `800 ${r * 1.05}px Segoe UI`; fx.textAlign = 'center'; fx.textBaseline = 'middle'; fx.fillText('₹', 0, r * .05);
+  fx.restore();
+}
+function note(x, y, w, rot, flap, a = 1) {
+  const h = w * .52; fx.save(); fx.globalAlpha = a; fx.translate(x, y); fx.rotate(rot);
+  fx.fillStyle = '#fff'; fx.strokeStyle = '#1F1B16'; fx.lineWidth = 5;
+  for (const sd of [-1, 1]) { fx.save(); fx.scale(sd, 1); fx.rotate(-.5 - flap * .7); fx.beginPath(); fx.ellipse(w * .32, -h * .55, w * .28, h * .32, -.4, 0, 7); fx.fill(); fx.stroke(); fx.restore(); }
+  fx.beginPath(); fx.roundRect(-w / 2, -h / 2, w, h, 10); fx.fillStyle = '#FFF1C2'; fx.fill(); fx.stroke();
+  fx.beginPath(); fx.arc(0, 0, h * .3, 0, 7); fx.strokeStyle = '#3E7D5A'; fx.lineWidth = 4; fx.stroke();
+  fx.fillStyle = '#3E7D5A'; fx.font = `800 ${h * .42}px Segoe UI`; fx.textAlign = 'center'; fx.textBaseline = 'middle'; fx.fillText('₹', 0, 2);
+  fx.restore();
+}
+function spark(x, y, r, a, col = '#FFC83D') {
+  fx.save(); fx.globalAlpha = a; fx.translate(x, y); fx.fillStyle = col; fx.beginPath();
+  fx.moveTo(0, -r); fx.quadraticCurveTo(0, 0, r, 0); fx.quadraticCurveTo(0, 0, 0, r); fx.quadraticCurveTo(0, 0, -r, 0); fx.quadraticCurveTo(0, 0, 0, -r); fx.fill(); fx.restore();
+}
+const CONF = ['#FFC83D', '#432B40', '#F48F76', '#B9A5DD', '#3E7D5A', '#FFF1C2', '#1F1B16'];
+function drawFx(t, ms) {
+  fx.clearRect(0, 0, 1080, 1920);
+  // S1: money flies out of the wallet
+  if (t > .45 && t < 4.2) {
+    const wx = ms.x, wy = ms.feet - .883 * ms.size + .64 * ms.size;
+    for (let i = 0; i < 20; i++) {
+      const ts = .5 + i * .14, d = t - ts; if (d < 0) continue;
+      const r1 = rnd(i), r2 = rnd(i + 50), side = i % 2 ? 1 : -1;
+      if (i % 3 === 0) { // winged note drifting away
+        const x = wx + side * (120 * d + 260 * Math.sin(d * 1.6) * r1), y = wy - 330 * d - 60 * d * d;
+        note(x, y, 120 + 40 * r2, Math.sin(d * 3 + i) * .3, Math.sin(t * 22 + i), clamp(1.6 - d * .45));
+      } else { // coin flung out
+        const ang = (-90 + side * (25 + 55 * r1)) * Math.PI / 180, sp = 1150 + 500 * r2;
+        const x = wx + Math.cos(ang) * sp * d, y = wy + Math.sin(ang) * sp * d + 900 * d * d;
+        coin(x, y, 30 + 16 * r2, d * 9 * side, clamp(2.2 - d));
+      }
+    }
+    if (t > 1.7) { // the moth
+      const d = t - 1.7, x = wx + 160 * d + 50 * Math.sin(d * 5), y = wy - 40 - 210 * d + 30 * Math.sin(d * 7);
+      fx.save(); fx.translate(x, y); const f = Math.abs(Math.sin(t * 26));
+      fx.fillStyle = '#B7AFA4'; fx.strokeStyle = '#1F1B16'; fx.lineWidth = 4;
+      for (const sd of [-1, 1]) { fx.beginPath(); fx.ellipse(sd * 22, -6, 24, 15 * (.3 + f), sd * -.3, 0, 7); fx.fill(); fx.stroke(); }
+      fx.fillStyle = '#6B6459'; fx.beginPath(); fx.ellipse(0, 0, 8, 18, 0, 0, 7); fx.fill(); fx.stroke(); fx.restore();
+    }
+  }
+  // S3: sparkles around Momo
+  if (t > 8.8 && t < 12.2) {
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 + .3, rr = 380 + 80 * rnd(i), x = 540 + Math.cos(a) * rr, y = 1300 + Math.sin(a) * rr * .9;
+      const tw = Math.max(0, Math.sin((t - 8.8) * 5 + i * 1.7)); spark(x, y, 18 + 26 * tw, clamp((t - 8.8) * 3) * clamp((12.2 - t) * 4) * (.3 + .7 * tw), i % 3 ? '#FFC83D' : '#432B40');
+    }
+  }
+  // S4b / S4d coin bursts
+  for (const [a, cx, cy, n] of [[16.0, 640, 1260, 10], [23.05, 610, 1130, 22], [14.3, 640, 1300, 8]]) {
+    const d = t - a; if (d < 0 || d > 1.6) continue;
+    for (let i = 0; i < n; i++) {
+      const ang = rnd(i + a) * Math.PI * 2, sp = 500 + 700 * rnd(i * 3 + a);
+      coin(cx + Math.cos(ang) * sp * d, cy + Math.sin(ang) * sp * d * .8 - 300 * d + 1300 * d * d, 26 + 10 * rnd(i + 9), d * 8, clamp(1.6 - d));
+    }
+  }
+  // S5: confetti
+  if (t > 24.35) {
+    for (let i = 0; i < 160; i++) {
+      let x, y, d;
+      if (i < 60) { // cannons
+        d = t - 24.45; const side = i % 2 ? 1 : -1, ang = (-90 + side * (-30 - 35 * rnd(i))) * Math.PI / 180, sp = 1500 + 900 * rnd(i + 7);
+        x = (side > 0 ? 0 : 1080) + Math.cos(ang) * sp * d * Math.exp(-d * .9) * 1.1; y = 1500 + Math.sin(ang) * sp * d * Math.exp(-d * .9) + 260 * d * d;
+      } else { d = t - (24.5 + rnd(i) * 4.5); if (d < 0) continue; x = rnd(i + 3) * 1080 + 60 * Math.sin(d * 3 + i); y = -40 + d * (280 + 220 * rnd(i + 5)); }
+      if (y > 2000) continue;
+      fx.save(); fx.translate(x, y); fx.rotate(d * (4 + 6 * rnd(i + 1)) + i); fx.scale(1, Math.cos(d * 8 + i));
+      fx.fillStyle = CONF[i % CONF.length]; fx.fillRect(-12, -7, 24, 14); fx.restore();
+    }
+  }
+  if (t > 27.4) for (let i = 0; i < 6; i++) { // end-card twinkles near icon
+    const a = i / 6 * Math.PI * 2, x = 540 + Math.cos(a) * 190, y = 420 + Math.sin(a) * 160, tw = Math.max(0, Math.sin(t * 4 + i * 2));
+    spark(x, y, 10 + 18 * tw, clamp((t - 27.4) * 3) * tw, i % 2 ? '#FFC83D' : '#432B40');
+  }
+}
+
+/* ---------- main render ---------- */
+function renderAt(t) {
+  t = clamp(t, 0, D - 1e-4);
+  // camera shake on the record-scratch hit
+  const sh = t > .45 && t < .9 ? (1 - prog(t, .45, .9)) * 16 : 0;
+  $('cam').style.transform = `translate(${Math.sin(t * 90) * sh}px,${Math.cos(t * 77) * sh}px)`;
+  // backgrounds
+  const glow = t < 8.2 ? 0 : t < 12.5 ? prog(t, 8.2, 8.7) : t < 24 ? lerp(1, .0, prog(t, 12.0, 12.6)) : prog(t, 24, 24.6);
+  show($('glow'), glow); show($('rays'), t > 8.2 && t < 12.6 ? glow * .9 : t > 24 ? glow * .7 : 0);
+  $('rays').style.transform = `rotate(${t * 12}deg)`;
+  $('cam').style.background = t > 3.9 && t < 8.1 ? '#FBF3E4' : '#FFFBF2';
+
+  // captions
+  CAPS.forEach((c, i) => { const p = pop(t, c[3], c[4]); const el = capEls[i]; show(el, p.o);
+    let extra = ''; if (i === 1 && t > .85) extra = ` rotate(${Math.sin(t * 30) * 1.5 * clamp(2 - (t - .85))}deg)`;
+    el.style.transform = `translateY(${p.y}px) scale(${p.s})${extra}`; });
+
+  // S2 notifications
+  [['n1', 4.3, 610], ['n2', 5.1, 800], ['n3', 5.9, 990]].forEach(([id, a, y], i) => {
+    const el = $(id), k = oBack(prog(t, a, a + .4)), out = iCub(prog(t, 7.85 + i * .05, 8.2 + i * .05));
+    show(el, t >= a && t < 8.4 ? 1 : 0);
+    const wig = t > a + .4 ? Math.sin(t * 30 + i) * 1.2 : 0;
+    el.style.transform = `translate(${-1200 * out * (i % 2 ? -1 : 1)}px,${lerp(-500, 0, k) - 60}px) rotate(${(1 - k) * -8 + wig + (i - 1) * 1.5}deg)`;
+    el.style.top = y + 'px';
+  });
+
+  // S4 phone
+  const pin = oBack(prog(t, 12.0, 12.65)), pout = iCub(prog(t, 24.0, 24.45));
+  show($('phone'), t > 12 && t < 24.5 ? 1 : 0);
+  $('phone').style.transform = `translateY(${lerp(1400, 0, pin) + 1500 * pout}px) rotate(${(1 - pin) * 6}deg)`;
+  let idx = 0; for (const b of [15.0, 18.0, 21.0]) idx += ioCub(prog(t, b, b + .38));
+  $('strip').style.transform = `translateX(${-390 * idx}px)`;
+  // A: add expense
+  const digits = '240', nd = [12.65, 12.9, 13.15].filter(a => t > a).length;
+  $('aAmt').textContent = digits.slice(0, nd);
+  $('aCaret').style.opacity = (t < 13.3 && Math.floor(t * 4) % 2 === 0) ? 1 : (t < 13.3 ? .2 : 0);
+  $('chFood').className = 'chip' + (t > 13.35 ? ' on' : '');
+  $('chFood').style.transform = `scale(${1 + .12 * Math.sin(Math.PI * prog(t, 13.35, 13.55))})`;
+  const nt = 'Chai & samosa'; $('aNote').textContent = nt.slice(0, Math.floor(nt.length * prog(t, 13.5, 13.95)));
+  $('aSave').style.transform = `scale(${1 - .06 * Math.sin(Math.PI * prog(t, 14.05, 14.25))})`;
+  const tp = pop(t, 14.3, 99); show($('aToast'), tp.o); $('aToast').style.transform = `scale(${tp.s})`;
+  $('aTimer').textContent = (clamp(t, 12.5, 14.3) - 12.5 + 2.6).toFixed(1) + 's';
+  // B: groups
+  ['bR1', 'bR2', 'bR3'].forEach((id, i) => { const k = oCub(prog(t, 15.25 + i * .15, 15.65 + i * .15));
+    $(id).style.transform = `translateX(${(1 - k) * 60}px)`; $(id).style.opacity = k;
+    if (i === 0) $(id).style.background = t > 15.95 ? '#FFF1C2' : 'transparent'; });
+  const bs = pop(t, 16.0, 17.75); show($('bStk'), bs.o);
+  Object.assign($('bStk').style, { left: '380px', top: '1210px', transform: `translateY(${bs.y}px) scale(${bs.s}) rotate(-3deg)` });
+  // C: budget
+  const cp = oCub(prog(t, 18.35, 19.2)); $('cSafe').textContent = inr(420 * cp); $('cBar').style.width = (58 * cp) + '%';
+  const rp = oCub(prog(t, 18.45, 19.6)); let acc = 0;
+  RSEG.forEach(([f], i) => { const len = clamp(rp * .58 - acc, 0, f) * CIRC; const el = $('rs' + i);
+    el.setAttribute('stroke-dasharray', `${len} ${CIRC}`); el.setAttribute('stroke-dashoffset', -acc * CIRC); acc += f; });
+  $('ringPct').textContent = Math.round(58 * rp) + '%';
+  // D: spin
+  $('wheel').style.transform = `rotate(${wheelRot(t)}deg)`;
+  $('pointer').style.transform = `rotate(${t > SPIN0 && t < SPIN1 ? -10 * Math.abs(Math.sin(wheelRot(t) / 45 * Math.PI)) : 0}deg)`;
+  $('pointer').style.transformOrigin = '50% 10%';
+  $('dBtn').style.transform = `scale(${1 - .06 * Math.sin(Math.PI * prog(t, 21.15, 21.35))})`;
+  $('dCoins').textContent = (1250 + Math.round(50 * oCub(prog(t, 23.2, 23.7)))).toLocaleString('en-IN');
+  const dw = pop(t, 23.05, 23.85); show($('dWin'), dw.o);
+  Object.assign($('dWin').style, { left: '330px', top: '1060px', transform: `translateY(${dw.y}px) scale(${dw.s}) rotate(-4deg)` });
+
+  // Momo + bubble
+  const ms = drawMomo(t);
+  const bubbles = [[19.2, 20.75, 'Psst… ₹420 is safe to spend today!', 34], [26.45, 27.45, 'Download Pockit!', 52]];
+  let bshown = 0;
+  for (const [a, b, txt, fs] of bubbles) { const p = pop(t, a, b); if (p.o > 0) { bshown = 1;
+    const bb = $('bubble'); bb.textContent = txt; bb.style.fontSize = fs + 'px';
+    const top = ms.feet - .883 * ms.size + .05 * ms.size;
+    bb.style.left = (ms.x - ms.size * .2) + 'px'; bb.style.top = (top - 120) + 'px';
+    bb.style.transform = `translateY(${p.y}px) scale(${p.s})`; show(bb, p.o); } }
+  if (!bshown) show($('bubble'), 0);
+
+  // S5 FREE sticker -> end card
+  const end = prog(t, 27.15, 27.6);
+  const fr = pop(t, 25.25, 99);
+  show($('free'), fr.o);
+  const fx0 = 760, fy0 = 560, fx1 = 440, fy1 = 840;
+  Object.assign($('free').style, { left: lerp(fx0, fx1, ioCub(end)) + 'px', top: lerp(fy0, fy1, ioCub(end)) + 'px',
+    transform: `scale(${fr.s * (t > 25.25 && t < 25.6 ? 1.6 - .6 * oCub(prog(t, 25.25, 25.6)) : 1)}) rotate(${lerp(-8, 0, end)}deg)` });
+  const ic = pop(t, 27.25, 99), wd = pop(t, 27.35, 99), bd = pop(t, 27.7, 99), cv = pop(t, 27.9, 99);
+  show($('icon'), ic.o); Object.assign($('icon').style, { left: '425px', top: '300px', transform: `scale(${ic.s}) rotate(${(1 - clamp(ic.s)) * -20}deg)` });
+  show($('word'), wd.o); Object.assign($('word').style, { top: '545px', transform: `scale(${wd.s})` });
+  show($('badge'), bd.o); Object.assign($('badge').style, { left: '540px', top: '1130px', transform: `scale(${bd.s * (1 + .03 * Math.sin(t * Math.PI * 4) * clamp((t - 28.2) * 3))})` });
+  show($('chev'), cv.o); Object.assign($('chev').style, { left: (418 + 16 * Math.sin(t * Math.PI * 4)) + 'px', top: '1140px', transform: 'rotate(-28deg)' });
+
+  drawFx(t, ms);
+}
+window.renderAt = renderAt;
+window.__ready = document.fonts.ready.then(() => new Promise(r => { const im = document.querySelector('#icon img'); im.complete ? r() : (im.onload = r); }));
+if (location.search.includes('play')) { const t0 = performance.now(); (function loop() { renderAt(((performance.now() - t0) / 1000) % D); requestAnimationFrame(loop); })(); }
+else { const m = location.search.match(/t=([\d.]+)/); renderAt(m ? +m[1] : 0); }
+</script>
+</body></html>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Sunny bean mascot</title>
+  <desc id="desc">A cheerful butter-yellow bean with a swooped head, rosy cheeks, and raised little arms.</desc>
+  <defs>
+    <linearGradient id="body" x1="145" y1="70" x2="392" y2="417" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF4BC"/>
+      <stop offset=".57" stop-color="#FFE58D"/>
+      <stop offset="1" stop-color="#FFC95B"/>
+    </linearGradient>
+    <linearGradient id="feet" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFD16B"/><stop offset="1" stop-color="#FFE9A4"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFFDF2"/><stop offset="1" stop-color="#FFFDF2" stop-opacity=".65"/>
+    </linearGradient>
+  </defs>
+  <!-- Feet are behind the body and remain editable as separate paths. -->
+  <g id="feet-group" fill="url(#feet)" stroke="#512C23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M162 375 C148 395 145 428 157 442 C172 461 199 447 213 419 L227 388 Z"/>
+    <path d="M320 387 C315 410 321 445 341 449 C363 453 378 426 376 389 Z"/>
+  </g>
+  <!-- A single continuous outline integrates the little arms. -->
+  <path id="silhouette" fill="url(#body)" stroke="#512C23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" d="M158 149 C145 154 127 156 123 144 C115 119 151 80 190 62 C249 34 322 41 366 76 C413 113 428 173 416 231 C434 212 452 204 465 216 C483 232 464 270 425 295 C417 340 391 378 355 397 C313 420 260 426 208 415 C156 405 120 378 108 341 C102 324 100 305 102 285 C77 272 53 248 58 228 C64 206 91 211 115 231 C122 197 137 166 158 149 Z"/>
+  <!-- Soft secondary tone follows the body curvature without touching the outline. -->
+  <path id="belly-shade" fill="#F7AE3C" opacity=".24" d="M407 160 C418 198 411 228 401 253 C417 234 446 215 458 222 C469 230 456 258 420 281 C412 329 387 366 351 388 C313 410 260 416 211 405 C167 396 137 376 122 347 C167 376 219 384 276 369 C351 349 389 276 407 160 Z"/>
+  <!-- Hand creases. -->
+  <g id="arm-details" fill="none" stroke="#512C23" stroke-width="8" stroke-linecap="round">
+    <path d="M115 231 C123 237 130 244 136 251"/>
+    <path d="M416 231 C408 240 402 248 398 256"/>
+  </g>
+  <!-- Glossy highlight, drawn as vector shapes. -->
+  <g id="highlights" fill="url(#shine)">
+    <path d="M273 65 C300 61 334 70 352 87 C363 97 356 108 345 105 C325 99 306 86 280 82 C265 80 262 68 273 65 Z"/>
+    <ellipse cx="369" cy="115" rx="10" ry="13" transform="rotate(-34 369 115)"/>
+    <path d="M82 226 C92 224 105 232 112 240 C116 247 110 251 104 247 C94 239 85 236 79 236 C73 235 75 228 82 226 Z" opacity=".75"/>
+  </g>
+  <g id="face">
+    <ellipse cx="208" cy="224" rx="9.8" ry="11" fill="#512C23" transform="rotate(-8 208 224)"/>
+    <ellipse cx="319" cy="210" rx="9.8" ry="11" fill="#512C23" transform="rotate(-8 319 210)"/>
+    <circle cx="205" cy="220" r="2.5" fill="#FFF3C5" opacity=".85"/>
+    <circle cx="316" cy="206" r="2.5" fill="#FFF3C5" opacity=".85"/>
+    <path id="mouth" d="M246 241 C258 242 278 239 287 232 C291 250 289 266 278 273 C264 282 251 269 246 241 Z" fill="#512C23" stroke="#512C23" stroke-width="5" stroke-linejoin="round"/>
+    <path id="tongue" d="M258 259 C266 250 279 250 285 255 C283 264 278 270 272 270 C266 270 261 266 258 259 Z" fill="#FF967F"/>
+    <g id="blush" fill="none" stroke="#F48F76" stroke-width="8.5" stroke-linecap="round">
+      <path d="M171 247 l-4 9 M184 246 l-4 9"/>
+      <path d="M342 230 l-4 9 M355 228 l-4 9"/>
+    </g>
+  </g>
+</svg>
