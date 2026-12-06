@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.invatech.pockit.ui.space.model.Space
 import com.invatech.pockit.ui.space.util.formatMoney
 import com.invatech.pockit.ui.theme.Ink
+import com.invatech.pockit.ui.theme.PockitColors
 
 @Composable
 fun SpaceHeaderCard(
@@ -46,7 +47,7 @@ fun SpaceHeaderCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(32.dp))
-            .background(space.accent)
+            .background(PockitColors.hero)
             .padding(22.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -54,7 +55,7 @@ fun SpaceHeaderCard(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(com.invatech.pockit.ui.theme.PockitElevated),
+                    .background(space.accent),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = space.emoji, style = MaterialTheme.typography.displaySmall)
@@ -69,20 +70,20 @@ fun SpaceHeaderCard(
                         text = space.name,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Ink
+                        color = PockitColors.onHero
                     )
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(com.invatech.pockit.ui.theme.PockitElevated)
+                            .background(PockitColors.onHero.copy(alpha = .12f))
                             .clickable(onClick = onRename),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Edit,
+                            imageVector = Icons.Outlined.Edit,
                             contentDescription = "Rename Space",
-                            tint = Ink,
+                            tint = PockitColors.onHero,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -90,7 +91,7 @@ fun SpaceHeaderCard(
                 Text(
                     text = "${space.members.size} members",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Ink.copy(alpha = 0.65f)
+                    color = PockitColors.onHeroMuted
                 )
             }
         }
@@ -100,13 +101,13 @@ fun SpaceHeaderCard(
         Text(
             text = "Total spent",
             style = MaterialTheme.typography.labelMedium,
-            color = Ink.copy(alpha = 0.65f)
+            color = PockitColors.onHeroMuted
         )
         Text(
             text = formatMoney(space.totalSpent),
             style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = Ink
+            fontWeight = FontWeight.Bold,
+            color = PockitColors.onHero
         )
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -114,27 +115,27 @@ fun SpaceHeaderCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvatarStack(
                 members = space.members,
-                borderColor = space.accent,
+                borderColor = PockitColors.hero,
                 modifier = Modifier.weight(1f)
             )
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(com.invatech.pockit.ui.theme.PockitOrange)
+                    .background(PockitColors.primary)
                     .clickable(onClick = onInvite)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PersonAdd,
+                    imageVector = Icons.Outlined.PersonAdd,
                     contentDescription = null,
-                    tint = com.invatech.pockit.ui.theme.PockitBackground,
+                    tint = PockitColors.onPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Invite",
-                    color = com.invatech.pockit.ui.theme.PockitBackground,
+                    color = PockitColors.onPrimary,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )

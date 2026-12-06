@@ -37,8 +37,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,6 +82,7 @@ import com.invatech.pockit.ui.theme.PastelMint
 import com.invatech.pockit.ui.theme.PastelPeach
 import com.invatech.pockit.ui.theme.PockitCharcoal
 import com.invatech.pockit.ui.theme.WarmCream
+import com.invatech.pockit.ui.theme.PockitColors
 import kotlinx.coroutines.launch
 
 @Composable
@@ -147,13 +148,13 @@ internal fun LoginContent(
         Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = if (compact) 16.dp else 28.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (appIcon != null) Image(appIcon, null, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                else Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Pockit", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, color = com.invatech.pockit.ui.theme.PockitText)
+                else Icon(Icons.Outlined.AccountBalanceWallet, null, Modifier.size(32.dp), tint = com.invatech.pockit.ui.theme.PockitColors.brandText)
+                Text("Pockit", fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = com.invatech.pockit.ui.theme.PockitText)
             }
             Spacer(Modifier.height(if (compact) 24.dp else 40.dp))
             Text("Money sorted.\nLife, a little lighter.", fontSize = if (compact) 32.sp else 40.sp,
                 lineHeight = if (compact) 37.sp else 45.sp, letterSpacing = (-1.5).sp,
-                fontWeight = FontWeight.ExtraBold, color = com.invatech.pockit.ui.theme.PockitText)
+                fontWeight = FontWeight.Bold, color = com.invatech.pockit.ui.theme.PockitText)
             Spacer(Modifier.height(12.dp))
             Text("Track your spending, split with friends,\nand make room for your next big plan.",
                 style = MaterialTheme.typography.bodyMedium, color = CocoaSoft)
@@ -172,10 +173,10 @@ internal fun LoginContent(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = PockitCharcoal.copy(alpha = .8f), disabledContentColor = com.invatech.pockit.ui.theme.PockitMutedText),
+                    disabledContainerColor = PockitColors.elevated, disabledContentColor = com.invatech.pockit.ui.theme.PockitMutedText),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = com.invatech.pockit.ui.theme.PockitMutedText, strokeWidth = 2.dp)
-                else Surface(color = Color.White, shape = CircleShape) {
+                else Surface(color = com.invatech.pockit.ui.theme.PockitFixedColors.googleLogoBackdrop, shape = CircleShape) {
                     Icon(painterResource(R.drawable.ic_google_logo), null, Modifier.padding(5.dp).size(20.dp), tint = Color.Unspecified)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -189,9 +190,9 @@ internal fun LoginContent(
             Text("Sign in to sync your records across devices.", style = MaterialTheme.typography.bodySmall,
                 color = CocoaSoft, modifier = Modifier.align(Alignment.CenterHorizontally))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onTerms) { Text("Terms", color = CocoaSoft) }
+                TextButton(onClick = onTerms, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Terms", color = CocoaSoft) }
                 Text("·", color = CocoaSoft)
-                TextButton(onClick = onPrivacy) { Text("Privacy Policy", color = CocoaSoft) }
+                TextButton(onClick = onPrivacy, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Privacy Policy", color = CocoaSoft) }
             }
         }
     }
@@ -221,14 +222,16 @@ private fun LoginArtwork() {
         contentAlignment = Alignment.Center
     ) {
         // Decorative warm ambient shapes
+        val warmTint = PastelPeach
+        val freshTint = PastelMint
         Canvas(Modifier.matchParentSize()) {
             drawCircle(
-                color = PastelPeach.copy(alpha = 0.55f),
+                color = warmTint.copy(alpha = 0.55f),
                 radius = size.minDimension * 0.44f,
                 center = Offset(size.width * 0.20f, size.height * 0.42f)
             )
             drawCircle(
-                color = PastelMint.copy(alpha = 0.55f),
+                color = freshTint.copy(alpha = 0.55f),
                 radius = size.minDimension * 0.38f,
                 center = Offset(size.width * 0.82f, size.height * 0.32f)
             )
@@ -245,10 +248,11 @@ private fun LoginArtwork() {
                 .shadow(
                     elevation = 12.dp,
                     shape = RoundedCornerShape(28.dp),
-                    spotColor = Color(0x28000000),
-                    ambientColor = Color(0x12000000)
+                    spotColor = PockitColors.scrim.copy(alpha = .16f),
+                    ambientColor = PockitColors.scrim.copy(alpha = .07f)
                 ),
-            color = Color(0xFF19191E), // Deep Emerald Teal
+            color = PockitColors.hero,
+            contentColor = PockitColors.onHero,
             shape = RoundedCornerShape(28.dp)
         ) {
             Column(
@@ -262,7 +266,7 @@ private fun LoginArtwork() {
                 ) {
                     Text(
                         text = "MONTHLY PLAN",
-                        color = Color(0xFFB6B6BF),
+                        color = PockitColors.onHero.copy(alpha = .7f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
@@ -270,7 +274,7 @@ private fun LoginArtwork() {
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color(0xFF2D2119))
+                            .background(PockitColors.onHero.copy(alpha = .1f))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -279,13 +283,13 @@ private fun LoginArtwork() {
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF850F))
+                                .background(PockitColors.success)
                         )
                         Text(
                             text = "On track",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFFFB454)
+                            color = PockitColors.onHero
                         )
                     }
                 }
@@ -293,14 +297,14 @@ private fun LoginArtwork() {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "₹24,850",
-                        color = com.invatech.pockit.ui.theme.PockitText,
+                        color = PockitColors.onHero,
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = (-1).sp
                     )
                     Text(
                         text = "Safe to spend · 8 days remaining",
-                        color = Color(0xFFB6B6BF),
+                        color = PockitColors.onHero.copy(alpha = .7f),
                         fontSize = 12.5.sp
                     )
                 }
@@ -311,6 +315,8 @@ private fun LoginArtwork() {
                     verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.height(36.dp)
                 ) {
+                    val barColor = PockitColors.onHero
+                    val accentBar = PockitColors.primary
                     val barHeights = listOf(16, 26, 20, 34, 28, 36, 30)
                     barHeights.forEachIndexed { i, h ->
                         val isLast = i == barHeights.lastIndex
@@ -319,7 +325,7 @@ private fun LoginArtwork() {
                                 .weight(1f)
                                 .height(h.dp)
                                 .background(
-                                    if (isLast) Color(0xFFFFB672) else Color(0xFFFF850F).copy(alpha = 0.85f),
+                                    if (isLast) accentBar else barColor.copy(alpha = 0.28f),
                                     RoundedCornerShape(4.dp)
                                 )
                         )
@@ -340,11 +346,12 @@ private fun LoginArtwork() {
                 .shadow(
                     elevation = 8.dp,
                     shape = RoundedCornerShape(18.dp),
-                    spotColor = Color(0x30000000)
+                    spotColor = PockitColors.scrim.copy(alpha = .19f)
                 ),
-            color = PastelLilac,
+            color = PockitColors.surface,
+            contentColor = PockitColors.text,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, Color(0xFF333338))
+            border = BorderStroke(1.dp, PockitColors.border)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -352,16 +359,16 @@ private fun LoginArtwork() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = Color(0xFFFFB454)
+                    tint = PockitColors.success
                 )
                 Text(
                     text = "Chai with team · ₹40 split",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF5F5F7)
+                    color = com.invatech.pockit.ui.theme.PockitText
                 )
             }
         }

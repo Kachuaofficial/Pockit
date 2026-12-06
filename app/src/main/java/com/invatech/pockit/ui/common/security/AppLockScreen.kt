@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -93,9 +93,9 @@ fun AppLockScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Fingerprint,
+                        imageVector = Icons.Outlined.Fingerprint,
                         contentDescription = "Biometric Lock",
-                        tint = com.invatech.pockit.ui.theme.PockitBackground,
+                        tint = com.invatech.pockit.ui.theme.PockitColors.onPrimary,
                         modifier = Modifier.size(44.dp)
                     )
                 }
@@ -106,7 +106,7 @@ fun AppLockScreen(
             Text(
                 text = "Pockit is Locked",
                 fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
 
@@ -134,7 +134,7 @@ fun AppLockScreen(
                     .padding(horizontal = 24.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Fingerprint,
+                    imageVector = Icons.Outlined.Fingerprint,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )

@@ -42,7 +42,7 @@ fun AccountCompletionPrompt(onSaved: () -> Unit) {
     if (missingName || missingBalance) AlertDialog(onDismissRequest = {}, title = { Text("Finish your account setup") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("These details are missing from your account. Save them once to use them across devices.")
-            if (missingName) OutlinedTextField(name, { name = it }, label = { Text("Your name") }, singleLine = true)
+            if (missingName) OutlinedTextField(name, { name = it }, label = { Text("Your name") }, singleLine = true, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
             if (missingBalance) {
                 AmountField(balance, { balance = it }, "Starting recorded balance (₹)")
                 Text("Enter 0 to start fresh. This is not a live bank balance.", style = MaterialTheme.typography.bodySmall)
@@ -65,7 +65,7 @@ fun AccountCompletionPrompt(onSaved: () -> Unit) {
             } catch (e: Exception) { error = "Couldn't save setup: ${e.message}" }
             finally { busy = false }
         }
-    }) { Text(if (busy) "Saving…" else "Save & continue") } })
+    }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text(if (busy) "Saving…" else "Save & continue") } })
     else if (error != null) AlertDialog(onDismissRequest = { error = null }, title = { Text("Account connection") }, text = { Text(error.orEmpty()) },
-        confirmButton = { TextButton(onClick = { retry++ }) { Text("Retry") } }, dismissButton = { TextButton(onClick = { error = null }) { Text("Later") } })
+        confirmButton = { TextButton(onClick = { retry++ }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Retry") } }, dismissButton = { TextButton(onClick = { error = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Later") } })
 }

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.invatech.pockit.ui.common.motion.M3Spring
+import com.invatech.pockit.ui.common.motion.MotionSettings
+import com.invatech.pockit.ui.common.motion.pockitIconMotion
+import com.invatech.pockit.ui.theme.PockitColors
 import com.invatech.pockit.ui.theme.Ink
 
 @Composable
@@ -46,9 +51,10 @@ fun SpaceActionPill(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val motion by MotionSettings.enabled.collectAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (motion && isPressed) 0.94f else 1f,
         animationSpec = M3Spring.touchFeedback(),
         label = "pill_scale"
     )
@@ -58,7 +64,8 @@ fun SpaceActionPill(
             .scale(scale)
             .heightIn(min = 56.dp)
             .clip(CircleShape)
-            .background(androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surface, container, .08f))
+            .background(PockitColors.surface)
+            .border(1.dp, PockitColors.border, CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -71,21 +78,21 @@ fun SpaceActionPill(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(container),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp)
+                tint = PockitColors.brandText,
+                modifier = Modifier.size(20.dp).pockitIconMotion(interactionSource)
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = Ink
+            color = PockitColors.text
         )
     }
 }

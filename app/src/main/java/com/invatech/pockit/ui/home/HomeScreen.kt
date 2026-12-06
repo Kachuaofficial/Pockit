@@ -1,8 +1,9 @@
 package com.invatech.pockit.ui.home
 
 /*
- * Wallet dashboard and coordinator for transaction entry, edit, balance adjustment and deletion dialogs.
- * Transforms wallet state into monthly/daily summaries; repository operations remain outside the layout.
+ * Wallet dashboard (mockup layout): greeting, charcoal balance card, Add expense / Add income,
+ * attention items, experience, recent transactions and budget health.
+ * Owns only the balance-correction and delete dialogs; entry/edit flows are separate full-page routes.
  */
 
 import androidx.compose.foundation.background
@@ -23,24 +24,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.EventNote
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ArrowOutward
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Celebration
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +64,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.invatech.pockit.ui.common.motion.pockitIconMotion
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +90,6 @@ import com.invatech.pockit.ui.finance.AmountField
 import com.invatech.pockit.ui.finance.ErrorNotice
 import com.invatech.pockit.ui.finance.FinanceCard
 import com.invatech.pockit.ui.finance.FinanceViewModel
-import com.invatech.pockit.ui.home.components.AddWalletTransactionSheet
 import com.invatech.pockit.ui.home.components.ExpressiveWalletTransactionCard
 import com.invatech.pockit.ui.home.components.MonthlyPlanCard
 import com.invatech.pockit.ui.home.model.WalletTransactionType
@@ -98,11 +102,26 @@ import java.util.Calendar
 import com.invatech.pockit.ui.home.components.*
 import com.invatech.pockit.ui.theme.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.invatech.pockit.ui.common.design.EmptyState
+import com.invatech.pockit.ui.common.design.ErrorState
+import com.invatech.pockit.ui.common.design.LoadingState
+import com.invatech.pockit.ui.common.design.QuickActionButton
+import com.invatech.pockit.ui.common.design.SectionHeader
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.VerifiedUser
 
 /**
- * Renders the shared HomeViewModel state and owns the open/closed state of entry and confirmation
- * dialogs. Computes display summaries from the supplied transaction history; callbacks delegate
- * monetary mutations to the ViewModel/repository.
+ * Renders the shared HomeViewModel state in a clear hierarchy: balance, four quick actions, items
+ * needing attention, then recent activity and tools. Entry, edit and insights flows are separate
+ * routes; this screen only owns the balance-correction and delete confirmations.
  */
 @Composable
 fun HomeScreen(
@@ -113,11 +132,13 @@ fun HomeScreen(
     gamificationViewModel: GamificationViewModel = viewModel(),
     unreadNotificationCount: Int = 0,
     settlementPendingCount: Int = 0,
-    openAddSheetOnLaunch: Boolean = false,
-    onAddSheetLaunched: () -> Unit = {},
+    onAddExpense: () -> Unit = {},
+    onAddIncome: () -> Unit = {},
+    onEditTransaction: (String) -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onViewAllTransactions: () -> Unit = {},
     onCoinShopClick: () -> Unit = {},
+    onExperienceClick: () -> Unit = {},
     onNavigateToBudgets: () -> Unit = {},
     onSettings: () -> Unit = {},
     onSpaces: () -> Unit = {},
@@ -127,22 +148,19 @@ fun HomeScreen(
     onSettlements: () -> Unit = {},
     onMoneyTools: () -> Unit = {},
     onReports: () -> Unit = {},
-    onFriends: () -> Unit = {}
+    onFriends: () -> Unit = {},
+    onOpenCoach: () -> Unit = {},
+    onCoachAction: (com.invatech.pockit.domain.coach.CoachAction) -> Unit = {},
+    onOpenFeature: (String) -> Unit = {},
+    billsState: com.invatech.pockit.ui.bills.BillsUiState = com.invatech.pockit.ui.bills.BillsUiState(),
+    onBills: () -> Unit = {}
 ) {
-    var txnSaving by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
     var balanceInput by remember { mutableStateOf("") }
-    var editingTransaction by remember { mutableStateOf<HomeTransactionUi?>(null) }
     var deletingTransaction by remember { mutableStateOf<HomeTransactionUi?>(null) }
     val state by homeViewModel.uiState.collectAsState()
     val gamificationState by gamificationViewModel.uiState.collectAsState()
-    val festival = LocalFestivalTheme.current
     val online = com.invatech.pockit.ui.common.rememberOnline()
-    LaunchedEffect(txnSaving, state.isLoading) {
-        if (txnSaving && !state.isLoading) {
-            txnSaving = false; if (state.errorMessage == null) editingTransaction = null
-        }
-    }
 
     val finance: FinanceViewModel = viewModel()
     val pending by finance.pending.collectAsState()
@@ -150,19 +168,6 @@ fun HomeScreen(
     val budgetRepo = remember { BudgetRepository() }
     val budgetSyncError by budgetRepo.syncError.collectAsState()
     val budgets by remember { budgetRepo.observeBudgetProgress() }.collectAsState(emptyList())
-    var add by remember { mutableStateOf(false) }
-    var type by remember { mutableStateOf(WalletTransactionType.EXPENSE) }
-    var saving by remember { mutableStateOf(false) }
-    LaunchedEffect(openAddSheetOnLaunch) {
-        if (openAddSheetOnLaunch) {
-            add = true; onAddSheetLaunched()
-        }
-    }
-    LaunchedEffect(state.isLoading, saving) {
-        if (saving && !state.isLoading) {
-            saving = false; if (state.errorMessage == null) add = false
-        }
-    }
     val overallBudget = budgets.firstOrNull { it.category == "Overall" }
     val today = Calendar.getInstance()
     val daysRemaining = (today.getActualMaximum(Calendar.DAY_OF_MONTH) -
@@ -171,6 +176,29 @@ fun HomeScreen(
     val safePool = overallBudget?.remainingPaise?.coerceAtLeast(0L)
         ?.let { minOf(availableBalance, it) } ?: availableBalance
     val safeToSpendToday = safePool / daysRemaining
+    val monthStart = remember(today.get(Calendar.MONTH)) {
+        Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val monthRows = remember(state.transactions, monthStart) {
+        state.transactions.filter { (it.createdAt?.toDate()?.time ?: System.currentTimeMillis()) >= monthStart }
+    }
+    val monthIncome = remember(monthRows) { Money.sum(monthRows.filter { it.type == WalletTransactionType.INCOME }.map { it.amountPaise }) }
+    val monthSpent = remember(monthRows) { Money.sum(monthRows.filter { it.type == WalletTransactionType.EXPENSE }.map { it.amountPaise }) }
+    val coach: com.invatech.pockit.ui.coach.CoachViewModel = viewModel(key = "coach_$userId")
+    val coachState by coach.state.collectAsState()
+    // Re-run the local coach rules whenever wallet or budget data changes.
+    LaunchedEffect(state.transactions, state.balancePaise, budgets) { coach.refresh() }
+    // Feature discovery: Momo may introduce one unexplored feature per app open.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) coach.checkDiscovery()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val adListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val nativeSlotNearViewport by remember {
         derivedStateOf {
@@ -179,121 +207,117 @@ fun HomeScreen(
                 ?: -1) >= info.totalItemsCount - 3
         }
     }
-    if (nativeSlotNearViewport && state.transactions.size >= 3) com.invatech.pockit.ui.common.ads.PreloadPockitNativeAd("home.native")
+    if (nativeSlotNearViewport) com.invatech.pockit.ui.common.ads.PreloadPockitNativeAd("home.toolkit.native")
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
     LazyColumn(
-        modifier.fillMaxSize(), state = adListState, contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        Modifier.fillMaxSize(), state = adListState,
+        contentPadding = PaddingValues(horizontal = PockitSpacing.screen, vertical = PockitSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(PockitSpacing.section)
     ) {
         item {
-            Box(Modifier.fillMaxWidth()) {
-                FreshDashboardGreeting(
-                    userName = userName,
-                    unread = unreadNotificationCount,
-                    onNotifications = onNotificationClick,
-                    onSettings = onSettings,
-                    onRewards = onCoinShopClick,
-                    userId = userId
-                )
-                ChristmasPullRope(
-                    Modifier.align(Alignment.TopCenter).offset(y = 44.dp)
-                )
-            }
+            FreshDashboardGreeting(
+                userName = userName,
+                unread = unreadNotificationCount,
+                onNotifications = onNotificationClick,
+                onSettings = onSettings,
+                onRewards = onCoinShopClick,
+                userId = userId
+            )
         }
-        if (festival.isChristmas) item { ChristmasHomeBanner() }
         item {
-            HomeActionOverview(
+            BalanceHeroCard(
                 balancePaise = state.balancePaise,
-                safeToSpendPaise = safeToSpendToday,
-                daysRemaining = daysRemaining,
-                budgetSpentPaise = overallBudget?.spentPaise,
-                budgetLimitPaise = overallBudget?.limitPaise,
-                budgetProgress = overallBudget?.let { it.percentageUsed / 100f },
-                pendingUpiCount = pending.size,
-                pendingSettlementCount = settlementPendingCount,
+                incomePaise = monthIncome,
+                spentPaise = monthSpent,
+                loading = state.isInitialLoad && state.isLoading,
                 onEditBalance = {
                     homeViewModel.clearError()
                     balanceInput = Money.decimal(state.balancePaise)
                     editBalance = true
-                },
-                onBudget = onNavigateToBudgets,
-                onReviewUpi = onReview,
-                onSettlements = onSettlements,
-                onAddExpense = {
-                    homeViewModel.clearError()
-                    type = WalletTransactionType.EXPENSE
-                    add = true
-                },
-                onAddIncome = {
-                    homeViewModel.clearError()
-                    type = WalletTransactionType.INCOME
-                    add = true
                 }
             )
         }
-        if (state.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item {
-            ErrorNotice(state.errorMessage); ErrorNotice(budgetSyncError); ErrorNotice(financeError)
-            if (online && financeError != null) TextButton(onClick = finance::retrySync) { Text("Retry account sync") }
+            HomeQuickActions(onAddExpense = onAddExpense, onAddIncome = onAddIncome)
         }
-        if (online && state.errorMessage != null) item {
-            TextButton(onClick = homeViewModel::loadWallet) {
-                Text(
-                    "Retry sync"
+        coachState.top?.let { tip ->
+            item(key = "coach") {
+                com.invatech.pockit.ui.coach.CoachHomeCard(
+                    tip = tip,
+                    moreCount = coachState.tips.size - 1,
+                    onOpenCoach = onOpenCoach,
+                    onAction = onCoachAction,
+                    onDismiss = { coach.dismiss(tip) }
                 )
             }
         }
-        item {
-            MoneyToolsGrid(onMoneyTools, onGoals, onNavigateToBudgets, onSpaces)
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Recent activity", style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold
-                    ), color = com.invatech.pockit.ui.theme.CocoaEspresso
-                )
-                TextButton(onClick = onViewAllTransactions) {
-                    Text(
-                        "View all",
-                        color = PockitOrange,
-                        fontWeight = FontWeight.SemiBold
+        val syncErrors = listOfNotNull(state.errorMessage, budgetSyncError, financeError).distinct()
+        if (syncErrors.isNotEmpty()) item {
+            Column(verticalArrangement = Arrangement.spacedBy(PockitSpacing.sm)) {
+                syncErrors.forEach { message ->
+                    ErrorState(
+                        message = message,
+                        onRetry = if (!online) null else when (message) {
+                            state.errorMessage -> homeViewModel::loadWallet
+                            financeError -> finance::retrySync
+                            else -> null
+                        }
                     )
                 }
             }
         }
-        if (state.transactions.isEmpty() && !state.isLoading) item {
-            FinanceCard {
-                Text("Start with your first entry"); Text(
-                "Add income or an expense to build your money picture.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+        if (pending.isNotEmpty() || settlementPendingCount > 0) item {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (pending.isNotEmpty()) PendingActionCard(pending.size, "UPI payment${if (pending.size == 1) "" else "s"} to review", onReview)
+                if (settlementPendingCount > 0) PendingActionCard(settlementPendingCount, "settlement${if (settlementPendingCount == 1) "" else "s"} pending", onSettlements)
             }
         }
-        items(state.transactions.take(5), key = { it.id }) { tx ->
+        if (billsState.next?.let { it.daysUntil <= 7 } == true) item(key = "next_bill") {
+            com.invatech.pockit.ui.bills.NextBillHomeCard(billsState, onBills, Modifier.animateItem())
+        }
+        item {
+            com.invatech.pockit.ui.home.components.ExperienceSummaryCard(
+                state = gamificationState,
+                onClick = onExperienceClick
+            )
+        }
+        item {
+            SectionHeader(
+                title = "Recent transactions",
+                actionLabel = if (state.transactions.isNotEmpty()) "See all" else null,
+                onAction = onViewAllTransactions
+            )
+        }
+        if (state.isInitialLoad && state.isLoading) item {
+            LoadingState(label = "Loading your activity")
+        } else if (state.transactions.isEmpty()) item {
+            EmptyState(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                mascot = com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY,
+                title = "No activity yet",
+                message = "Add your first expense or income to start seeing where your money goes.",
+                actionLabel = "Add expense",
+                onAction = onAddExpense
+            )
+        }
+        val recent = state.transactions.take(4)
+        itemsIndexed(recent, key = { _, tx -> tx.id }) { index, tx ->
             ExpressiveWalletTransactionCard(
                 transaction = tx,
-                onEdit = { homeViewModel.clearError(); editingTransaction = tx },
+                showDivider = index < recent.lastIndex,
+                onEdit = { homeViewModel.clearError(); onEditTransaction(tx.id) },
                 onDelete = { deletingTransaction = tx },
+                onClick = { homeViewModel.clearError(); onEditTransaction(tx.id) },
                 modifier = Modifier.animateItem()
             )
         }
-        if (state.transactions.size >= 3) item {
-            com.invatech.pockit.ui.common.ads.PockitNativeAdCard(placementKey = "home.native")
-        }
         item {
-            GamificationDashboard(
-                state = gamificationState,
-                onLogExpense = {
-                    homeViewModel.clearError()
-                    type = WalletTransactionType.EXPENSE
-                    add = true
-                },
-                onMoneyCheckIn = gamificationViewModel::completeMoneyCheckIn,
-                onSaveToGoal = onGoals
+            BudgetStatusBanner(
+                spentPaise = overallBudget?.spentPaise,
+                limitPaise = overallBudget?.limitPaise,
+                remainingPaise = overallBudget?.remainingPaise,
+                onBudget = onNavigateToBudgets,
+                onInsights = onReports
             )
         }
         item {
@@ -302,7 +326,28 @@ fun HomeScreen(
             )
         }
     }
-    com.invatech.pockit.ui.finance.AccountCompletionPrompt(onSaved = homeViewModel::loadWallet)
+    var discoveryShown by remember { mutableStateOf<com.invatech.pockit.domain.coach.AppFeature?>(null) }
+    coachState.discovery?.let { discoveryShown = it }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = coachState.discovery != null,
+        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(horizontal = PockitSpacing.screen, vertical = PockitSpacing.md),
+        enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()
+    ) {
+        discoveryShown?.let { feature ->
+            com.invatech.pockit.ui.coach.MomoDiscoveryBubble(
+                feature = feature,
+                onOpen = { coach.discoveryOpened(); onOpenFeature(feature.route) },
+                onGotIt = coach::discoveryGotIt,
+                onClose = coach::closeDiscovery
+            )
+        }
+    }
+    }
+    // Held back while Momo's intro covers Home; it appears right after.
+    if (!com.invatech.pockit.ui.intro.LocalMomoIntroActive.current) {
+        com.invatech.pockit.ui.finance.AccountCompletionPrompt(onSaved = homeViewModel::loadWallet)
+    }
     if (editBalance) AlertDialog(
         onDismissRequest = { if (!state.isLoading) editBalance = false },
         title = { Text("Edit recorded balance") },
@@ -317,32 +362,13 @@ fun HomeScreen(
             TextButton(enabled = !state.isLoading && parseBalance(balanceInput) != null, onClick = {
                 val value = parseBalance(balanceInput)!!
                 homeViewModel.editBalance(value) { editBalance = false }
-            }) { Text(if (state.isLoading) "Saving…" else "Save balance") }
+            }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text(if (state.isLoading) "Saving…" else "Save balance") }
         },
         dismissButton = {
             TextButton(
-                onClick = { editBalance = false }, enabled = !state.isLoading
+                onClick = { editBalance = false }, enabled = !state.isLoading, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
             ) { Text("Cancel") }
         })
-    editingTransaction?.let { tx ->
-        AddWalletTransactionSheet(
-            initialType = tx.type,
-            initialTitle = tx.title,
-            initialAmountPaise = tx.amountPaise,
-            initialCategory = com.invatech.pockit.ui.home.model.Category.entries.firstOrNull {
-                it.name.equals(
-                    tx.category, true
-                )
-            } ?: com.invatech.pockit.ui.home.model.Category.Other,
-            isEditing = true,
-            isLoading = state.isLoading,
-            errorMessage = state.errorMessage,
-            onDismiss = { editingTransaction = null },
-            onSave = { title, amount, selectedType, category ->
-                txnSaving = true
-                homeViewModel.updateTransaction(tx.id, title, amount, selectedType, category)
-            })
-    }
     deletingTransaction?.let { tx ->
         AlertDialog(
             onDismissRequest = { deletingTransaction = null },
@@ -351,175 +377,155 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     homeViewModel.deleteTransaction(tx.id); deletingTransaction = null
-                }) { Text("Delete") }
+                }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Delete") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     deletingTransaction = null
-                }) { Text("Cancel") }
+                }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") }
             })
     }
-    if (add) AddWalletTransactionSheet(
-        initialType = type,
-        isLoading = saving,
-        canSave = !state.isLoading,
-        errorMessage = state.errorMessage,
-        onDismiss = { if (!saving) add = false },
-        onSave = { title, amount, selectedType, category ->
-            saving = true
-            if (selectedType == WalletTransactionType.INCOME) homeViewModel.addIncome(
-                title, amount, category
-            ) else homeViewModel.addExpense(title, amount, category)
-        })
+}
+
+/**
+ * Charcoal balance card from the mockup: total balance (paise shown smaller), a tap-to-correct
+ * hint, and this month's income and spending with yellow direction arrows.
+ */
+@Composable
+private fun BalanceHeroCard(
+    balancePaise: Long,
+    incomePaise: Long,
+    spentPaise: Long,
+    loading: Boolean,
+    onEditBalance: () -> Unit
+) {
+    val onHero = PockitColors.onHero
+    val muted = PockitColors.onHeroMuted
+    val accent = PockitColors.primary
+    com.invatech.pockit.ui.common.design.PockitHeroCard(
+        onClick = onEditBalance
+    ) {
+        Text("TOTAL AVAILABLE BALANCE", color = onHero, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
+        androidx.compose.animation.AnimatedContent(
+            targetState = if (loading) null else balancePaise,
+            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
+            label = "balance_value"
+        ) { value ->
+            val formatted = value?.let(Money::format) ?: "₹—"
+            val whole = formatted.substringBefore('.')
+            val fraction = if (value != null) "." + (formatted.substringAfter('.', "00").padEnd(2, '0')) else ""
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.semantics {
+                    contentDescription = if (value == null) "Balance loading" else "Total balance ${Money.format(value)}"
+                }
+            ) {
+                Text(whole, color = onHero, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(fraction, color = muted, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Recorded in Pockit · Tap to correct", color = muted, style = MaterialTheme.typography.bodySmall)
+            Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = muted)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = PockitSpacing.xs)) {
+            HeroStat(Icons.Outlined.ArrowDownward, "Income", Money.format(incomePaise), accent, onHero, muted, Modifier.weight(1f))
+            HeroStat(Icons.Outlined.ArrowUpward, "Spent this month", Money.format(spentPaise), accent, onHero, muted, Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable
-private fun HomeActionOverview(
-    balancePaise: Long,
-    safeToSpendPaise: Long,
-    daysRemaining: Int,
-    budgetSpentPaise: Long?,
-    budgetLimitPaise: Long?,
-    budgetProgress: Float?,
-    pendingUpiCount: Int,
-    pendingSettlementCount: Int,
-    onEditBalance: () -> Unit,
-    onBudget: () -> Unit,
-    onReviewUpi: () -> Unit,
-    onSettlements: () -> Unit,
-    onAddExpense: () -> Unit,
-    onAddIncome: () -> Unit
-) {
-    val budgetFraction = (budgetProgress ?: 0f).coerceIn(0f, 1f)
-    val festival = LocalFestivalTheme.current
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.fillMaxWidth()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(32.dp),
-                color = Color.Transparent,
-                shadowElevation = 9.dp
-            ) {
-                Box(
-                    Modifier.background(
-                        Brush.linearGradient(
-                            if (festival.isChristmas) {
-                                listOf(Color(0xFF084C39), Color(0xFF0D6248), Color(0xFF257A5D))
-                            } else {
-                                listOf(Color(0xFFF15F8B), Color(0xFFFF73A0), Color(0xFFFF91B1))
-                            }
-                        )
-                    )
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(Color.White.copy(alpha = .10f), size.width * .30f, Offset(size.width * .90f, size.height * .08f))
-                        drawCircle(Color.White.copy(alpha = .08f), size.width * .22f, Offset(size.width * .72f, size.height * .74f))
-                    }
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = if (festival.isChristmas) 40.dp else 28.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Your Balance", color = Color.White.copy(alpha = .94f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                                Text(Money.format(balancePaise), color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            }
-                            Surface(onClick = onEditBalance, color = Color.White.copy(alpha = .76f), shape = RoundedCornerShape(50)) {
-                                Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    val editTint = if (festival.isChristmas) festival.palette.primary else Color(0xFF9F2851)
-                                    Icon(Icons.Rounded.Edit, null, Modifier.size(17.dp), tint = editTint)
-                                    Spacer(Modifier.size(5.dp)); Text("Edit", color = editTint, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Surface(onClick = onAddIncome, modifier = Modifier.weight(1f), color = Color(0xFFDCF7EC), shape = RoundedCornerShape(50), shadowElevation = 4.dp) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("↑", color = Color(0xFF08966E), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.size(8.dp)); Text("Add Income", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Surface(onClick = onAddExpense, modifier = Modifier.weight(1f), color = Color(0xFFFFE0E8), shape = RoundedCornerShape(50), shadowElevation = 4.dp) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("↓", color = Color(0xFFB82E59), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.size(8.dp)); Text("Add Expense", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                    ChristmasCardDecor()
-                }
-            }
+private fun HeroStat(icon: ImageVector, label: String, value: String, accent: Color, onHero: Color, muted: Color, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(20.dp), tint = accent)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = muted, style = MaterialTheme.typography.bodySmall)
+            Text(value, color = onHero, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
+    }
+}
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(
-                modifier = Modifier.weight(1f).height(150.dp), shape = RoundedCornerShape(27.dp),
-                color = Color(0xFFDCF8EF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB3E9D8)), shadowElevation = 4.dp
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(15.dp).fillMaxWidth(.78f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Rounded.Shield, null, Modifier.size(18.dp), tint = Color(0xFF087D61))
-                        Text("Safe to Spend", fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, fontWeight = FontWeight.Bold, color = Color(0xFF087D61))
-                    }
-                    Text(Money.format(safeToSpendPaise), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                    Text("For the next $daysRemaining ${if (daysRemaining == 1) "day" else "days"}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF57505A))
-                }
-                Image(
-                    painter = painterResource(R.drawable.pockit_safe_spend_reference_v2),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 5.dp).size(width = 110.dp, height = 90.dp)
-                )
-                }
-            }
-            Surface(
-                onClick = onBudget, modifier = Modifier.weight(1f).height(150.dp), shape = RoundedCornerShape(27.dp),
-                color = Color(0xFFFFF5EF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1DDD5)), shadowElevation = 4.dp
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Rounded.TrackChanges, null, Modifier.size(18.dp), tint = Color(0xFFD73F70))
-                        Text("Monthly\nBudget", fontSize = 13.sp, lineHeight = 15.sp, maxLines = 2, fontWeight = FontWeight.Bold, color = Color(0xFFD73F70))
-                    }
-                    Text(
-                        if (budgetLimitPaise == null) "Set your limit" else "${Money.format(budgetSpentPaise ?: 0)} of ${Money.format(budgetLimitPaise)}",
-                        style = MaterialTheme.typography.bodySmall, lineHeight = 15.sp, maxLines = 2,
-                        modifier = Modifier.fillMaxWidth(.68f)
-                    )
-                    LinearProgressIndicator(
-                        progress = { budgetFraction },
-                        modifier = Modifier.fillMaxWidth(.68f).height(8.dp).clip(CircleShape),
-                        color = Color(0xFFFF5F8F), trackColor = Color(0xFFF2E8EB)
-                    )
-                }
-                Image(
-                    painter = painterResource(R.drawable.pockit_budget_reference_v2),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = 13.dp).size(74.dp)
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(11.dp),
-                    color = Color(0xFFFFDDE7), shape = RoundedCornerShape(50)
-                ) {
-                    Text("${(budgetFraction * 100).toInt()}%", Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Color(0xFFC82C5F), fontWeight = FontWeight.Bold)
-                }
-                }
-            }
+/** The two primary actions under the balance: yellow Add expense and white Add income. */
+@Composable
+private fun HomeQuickActions(onAddExpense: () -> Unit, onAddIncome: () -> Unit) {
+    val expenseSource = remember { MutableInteractionSource() }
+    val incomeSource = remember { MutableInteractionSource() }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+        Button(
+            onClick = onAddExpense,
+            modifier = Modifier.weight(1f).height(56.dp),
+            shape = PockitRadius.cardShape,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PockitColors.primary, contentColor = PockitColors.onPrimary),
+            interactionSource = expenseSource
+        ) {
+            Icon(Icons.Outlined.Add, null, Modifier.size(20.dp).pockitIconMotion(expenseSource))
+            Spacer(Modifier.size(6.dp))
+            Text("Add expense", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
+        Button(
+            onClick = onAddIncome,
+            modifier = Modifier.weight(1f).height(56.dp),
+            shape = PockitRadius.cardShape,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PockitColors.surface, contentColor = PockitColors.text),
+            interactionSource = incomeSource
+        ) {
+            Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(20.dp).pockitIconMotion(incomeSource))
+            Spacer(Modifier.size(6.dp))
+            Text("Add income", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
 
-        if (pendingUpiCount > 0 || pendingSettlementCount > 0) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pendingUpiCount > 0) PendingActionCard(pendingUpiCount, "UPI payment${if (pendingUpiCount == 1) "" else "s"}", onReviewUpi)
-                if (pendingSettlementCount > 0) PendingActionCard(pendingSettlementCount, "Settlement${if (pendingSettlementCount == 1) "" else "s"}", onSettlements)
+/**
+ * Budget health line under recent activity: green when within the Overall budget, amber near the
+ * limit, red once crossed, or a prompt to set one. Opens Budgets;
+ * long text links to Insights.
+ */
+@Composable
+private fun BudgetStatusBanner(spentPaise: Long?, limitPaise: Long?, remainingPaise: Long?, onBudget: () -> Unit, onInsights: () -> Unit) {
+    if (limitPaise == null || spentPaise == null || remainingPaise == null) {
+        com.invatech.pockit.ui.common.design.PockitStatusBanner(
+            icon = Icons.Outlined.Insights,
+            title = "See where your money goes",
+            message = "Open Insights or set a monthly budget for a smarter safe-to-spend.",
+            onClick = onInsights
+        )
+        return
+    }
+    val pct = if (limitPaise > 0) (spentPaise * 100 / limitPaise) else 0
+    when {
+        remainingPaise < 0 -> Surface(onClick = onBudget, modifier = Modifier.fillMaxWidth(), shape = PockitRadius.cardShape, color = PockitColors.dangerSoft) {
+            Row(Modifier.padding(PockitSpacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+                Icon(Icons.Outlined.Warning, contentDescription = null, modifier = Modifier.size(PockitIconSize.tile), tint = PockitColors.danger)
+                Column(Modifier.weight(1f)) {
+                    Text("Over budget this month", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PockitColors.danger)
+                    Text("You're ${Money.format(-remainingPaise)} over your ${Money.format(limitPaise)} budget.", style = MaterialTheme.typography.bodySmall, color = PockitColors.textMuted)
+                }
             }
         }
+        pct >= 80 -> com.invatech.pockit.ui.common.design.PockitStatusBanner(
+            icon = Icons.Outlined.Insights,
+            title = "$pct% of your budget used",
+            message = "${Money.format(remainingPaise)} left this month. Go easy for a few days.",
+            tone = com.invatech.pockit.ui.common.design.PockitTone.Warning,
+            onClick = onBudget
+        )
+        else -> com.invatech.pockit.ui.common.design.PockitStatusBanner(
+            icon = Icons.Outlined.VerifiedUser,
+            title = "Looking good this month",
+            message = "You're ${Money.format(remainingPaise)} within your budget.",
+            tone = com.invatech.pockit.ui.common.design.PockitTone.Success,
+            onClick = onBudget
+        )
     }
 }
 
 @Composable
 internal fun WeeklyBarChart(rows: List<HomeTransactionUi>, modifier: Modifier = Modifier) {
-    val palette = LocalFestivalTheme.current.palette
+    val palette = PockitColors
     val values = remember(rows) {
         (6 downTo 0).map { offset ->
             val calendar = Calendar.getInstance().apply {
@@ -537,6 +543,7 @@ internal fun WeeklyBarChart(rows: List<HomeTransactionUi>, modifier: Modifier = 
                 .getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, java.util.Locale.getDefault())?.take(3).orEmpty()
         }
     }
+    val barColor = PockitColors.primary
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(Modifier.fillMaxWidth().weight(1f)) {
             val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
@@ -546,7 +553,7 @@ internal fun WeeklyBarChart(rows: List<HomeTransactionUi>, modifier: Modifier = 
                 val fraction = (value.toFloat() / max).coerceIn(.08f, 1f)
                 val barHeight = size.height * fraction
                 drawRoundRect(
-                    color = if (index == 6) Color(0xFFFF5F8F) else Color(0xFFFFA3BD),
+                    color = if (index == 6) barColor else barColor.copy(alpha = .35f),
                     topLeft = Offset(index * slot + (slot - width) / 2f, size.height - barHeight),
                     size = androidx.compose.ui.geometry.Size(width, barHeight),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(width / 2f, width / 2f)
@@ -560,368 +567,33 @@ internal fun WeeklyBarChart(rows: List<HomeTransactionUi>, modifier: Modifier = 
 }
 
 @Composable
-private fun LegacyHomeActionOverview(
-    balancePaise: Long,
-    safeToSpendPaise: Long,
-    daysRemaining: Int,
-    budgetSpentPaise: Long?,
-    budgetLimitPaise: Long?,
-    budgetProgress: Float?,
-    pendingUpiCount: Int,
-    pendingSettlementCount: Int,
-    onEditBalance: () -> Unit,
-    onBudget: () -> Unit,
-    onReviewUpi: () -> Unit,
-    onSettlements: () -> Unit,
-    onAddExpense: () -> Unit,
-    onAddIncome: () -> Unit
-) {
-    val palette = LocalFestivalTheme.current.palette
-    CinematicCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("AVAILABLE BALANCE", style = MaterialTheme.typography.labelSmall, color = PockitSecondaryText)
-                Text(
-                    Money.format(balancePaise),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = CocoaEspresso
-                )
-            }
-            TextButton(onClick = onEditBalance) { Text("Edit") }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = palette.primarySoft,
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Safe to spend today", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Based on $daysRemaining days left this month", style = MaterialTheme.typography.bodySmall, color = PockitSecondaryText)
-                }
-                Text(Money.format(safeToSpendPaise), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.primary)
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Monthly budget", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (budgetLimitPaise == null) "Set a limit to improve safe-to-spend"
-                        else "${Money.format(budgetSpentPaise ?: 0L)} of ${Money.format(budgetLimitPaise)} used",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PockitSecondaryText
-                    )
-                }
-                TextButton(onClick = onBudget) { Text(if (budgetLimitPaise == null) "Set budget" else "View") }
-            }
-            LinearProgressIndicator(
-                progress = { (budgetProgress ?: 0f).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)),
-                color = if ((budgetProgress ?: 0f) >= 1f) ExpenseRed else palette.accent,
-                trackColor = palette.elevated
-            )
-        }
-
-        if (pendingUpiCount > 0 || pendingSettlementCount > 0) {
-            Text("Needs your attention", style = MaterialTheme.typography.labelMedium, color = PockitSecondaryText)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pendingUpiCount > 0) {
-                    PendingActionCard(
-                        count = pendingUpiCount,
-                        label = "UPI payment${if (pendingUpiCount == 1) "" else "s"}",
-                        onClick = onReviewUpi,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (pendingSettlementCount > 0) {
-                    PendingActionCard(
-                        count = pendingSettlementCount,
-                        label = "Settlement${if (pendingSettlementCount == 1) "" else "s"}",
-                        onClick = onSettlements,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-              }
-            }
-
-        Button(
-            onClick = onAddExpense,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-        ) {
-            Text("＋  Quick Add Expense", modifier = Modifier.padding(vertical = 5.dp), fontWeight = FontWeight.Bold)
-        }
-        TextButton(onClick = onAddIncome, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Add income instead", color = PockitSecondaryText)
-        }
-    }
-}
-
-@Composable
 private fun PendingActionCard(
     count: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(112.dp),
-        shape = RoundedCornerShape(27.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE5FF)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Box(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxWidth(.62f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("$count $label", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF7251B5))
-            Text("Review →", style = MaterialTheme.typography.titleMedium, color = Color(0xFF7251B5))
-        }
-        Image(
-            painter = painterResource(R.drawable.pockit_settlement_reference_v2),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp).size(width = 170.dp, height = 100.dp)
-        )
-        }
-    }
-}
-
-@Composable
-private fun CompactHomeTransactionCard(
-    transaction: HomeTransactionUi,
-    onEdit: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val expense = transaction.type == WalletTransactionType.EXPENSE
-    val amountColor = if (expense) Color(0xFFD84A71) else Color(0xFF07966C)
-    val date = transaction.createdAt?.toDate()?.let {
-        java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()).format(it)
-    } ?: "Just now"
-    Surface(
-        onClick = onEdit,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 2.dp
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = RoundedCornerShape(13.dp), color = if (expense) Color(0xFFFFE8EE) else Color(0xFFE0F7EE)) {
-                Icon(
-                    if (expense) Icons.Rounded.AccountBalanceWallet else Icons.Rounded.Savings,
-                    contentDescription = null,
-                    tint = amountColor,
-                    modifier = Modifier.padding(9.dp).size(22.dp)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(transaction.title.ifBlank { transaction.category }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(date, style = MaterialTheme.typography.bodySmall, color = PockitSecondaryText)
-            }
-            Text(
-                "${if (expense) "−" else "+"} ${Money.format(transaction.amountPaise)}",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = amountColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChristmasHomeBanner() {
-    val palette = LocalFestivalTheme.current.palette
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = palette.secondary,
-        contentColor = Color.White,
-        shape = RoundedCornerShape(22.dp),
-        shadowElevation = 5.dp
+        shape = PockitRadius.cardShape,
+        color = PockitColors.primarySoft
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = PockitSpacing.lg, vertical = PockitSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)
         ) {
-            Surface(shape = CircleShape, color = Color.White.copy(alpha = .16f)) {
-                Text("🎁", modifier = Modifier.padding(9.dp), fontSize = 24.sp)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Christmas money check-in", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("Celebrate freely, while your December plan stays on track.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .82f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoneyToolsGrid(
-    onEmi: () -> Unit,
-    onGoals: () -> Unit,
-    onBudget: () -> Unit,
-    onSplitBills: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 3.dp
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("🧰  Money Tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoneyToolTile("EMI Manager", "Track & plan EMIs", Icons.Rounded.AccountBalanceWallet, Color(0xFFFFE4EC), Color(0xFFE64F7B), Modifier.weight(1f), onEmi)
-                MoneyToolTile("Savings Goals", "Save for what matters", Icons.Rounded.Savings, Color(0xFFE1F7EF), Color(0xFF0B9A70), Modifier.weight(1f), onGoals)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoneyToolTile("Monthly Budget", "Set & track limits", Icons.AutoMirrored.Rounded.EventNote, Color(0xFFF1E9FF), Color(0xFF8D62D1), Modifier.weight(1f), onBudget)
-                MoneyToolTile("Split Bills", "Share expenses easily", Icons.Rounded.Groups, Color(0xFFFFEFE1), Color(0xFFF08A4B), Modifier.weight(1f), onSplitBills)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoneyToolTile(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    background: Color,
-    tint: Color,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(18.dp), color = background) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = PockitSecondaryText, maxLines = 1)
-            }
-            Text("›", color = tint, fontSize = 22.sp)
-        }
-    }
-}
-
-@Composable
-private fun LegacyHomeTool(
-    title: String, subtitle: String, color: Color, modifier: Modifier, onClick: () -> Unit
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = color)
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "↗",
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .background(PockitElevated, CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun HomeTool(
-    title: String, subtitle: String, color: Color, modifier: Modifier, onClick: () -> Unit
-) {
-    val festival = LocalFestivalTheme.current
-    val style = when (title) {
-        "Money tools" -> HomeToolStyle(Icons.Rounded.AccountBalanceWallet, Color(0xFF8051C3), Color(0xFFF2E9FF), Color(0xFFD7C0FA))
-        "Savings goals" -> HomeToolStyle(Icons.Rounded.Savings, Color(0xFF8051C3), Color(0xFFF2E9FF), Color(0xFFD7C0FA))
-        "Budgets" -> HomeToolStyle(Icons.AutoMirrored.Rounded.EventNote, Color(0xFFE95073), Color(0xFFFFF5CD), Color(0xFFFFD7A8))
-        "Friends & Udhar" -> HomeToolStyle(Icons.Rounded.People, Color(0xFF07956C), Color(0xFFE8FAF2), Color(0xFFBDECD9))
-        "Group expenses" -> HomeToolStyle(Icons.Rounded.Groups, Color(0xFFF04478), Color(0xFFFFECF3), Color(0xFFFFC6DB))
-        "UPI inbox" -> HomeToolStyle(Icons.Rounded.Inbox, Color(0xFF4779C4), Color(0xFFEBF4FF), Color(0xFFC9DDF8))
-        "Pocket planner" -> HomeToolStyle(Icons.Rounded.CalendarMonth, Color(0xFF7950B5), Color(0xFFF4EDFF), Color(0xFFDCC8F4))
-        else -> HomeToolStyle(Icons.Rounded.AccountBalanceWallet, Color(0xFF8051C3), color.copy(alpha = .55f), Color(0xFFD9C7E9))
-    }
-    Card(
-        onClick = onClick,
-        modifier = modifier.height(126.dp).shadow(3.dp, RoundedCornerShape(22.dp)),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        Box(
-            Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .96f), style.background)))
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val back = Path().apply {
-                    moveTo(0f, size.height)
-                    cubicTo(size.width * .27f, size.height * .84f, size.width * .55f, size.height * 1.02f, size.width, size.height * .73f)
-                    lineTo(size.width, size.height)
-                    close()
+            Surface(shape = CircleShape, color = PockitColors.primary, modifier = Modifier.size(36.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(if (count > 99) "99+" else "$count", color = PockitColors.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
-                val front = Path().apply {
-                    moveTo(size.width * .22f, size.height)
-                    cubicTo(size.width * .50f, size.height * .89f, size.width * .72f, size.height * 1.04f, size.width, size.height * .84f)
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(back, style.wave.copy(alpha = .62f))
-                drawPath(front, style.wave.copy(alpha = .82f))
-                drawLine(style.accent.copy(alpha = .76f), Offset(size.width * .37f, 17.dp.toPx()), Offset(size.width * .42f, 8.dp.toPx()), 2.dp.toPx())
-                drawLine(style.accent.copy(alpha = .76f), Offset(size.width * .40f, 24.dp.toPx()), Offset(size.width * .48f, 21.dp.toPx()), 2.dp.toPx())
             }
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White.copy(alpha = .94f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.align(Alignment.TopStart).padding(11.dp).size(40.dp)
-            ) {
-                Icon(style.icon, null, tint = style.accent, modifier = Modifier.padding(8.dp))
-            }
-            Surface(
-                shape = CircleShape,
-                color = Color.White.copy(alpha = .96f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(11.dp).size(30.dp)
-            ) {
-                Icon(Icons.Rounded.ArrowOutward, null, tint = Color(0xFF4B3D52), modifier = Modifier.padding(7.dp))
-            }
-            Column(
-                Modifier.align(Alignment.TopStart).padding(start = 13.dp, end = 8.dp, top = 60.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(title, fontSize = 15.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2035), maxLines = 2)
-                Text(subtitle, fontSize = 10.5.sp, lineHeight = 13.sp, color = Color(0xFF655A6A), maxLines = 1)
-            }
-            ChristmasCardDecor()
+            Text(label.replaceFirstChar { it.uppercase() }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PockitColors.onPrimarySoft)
+            Text("Review", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = PockitColors.brandText)
+            Icon(Icons.Outlined.ChevronRight, null, tint = PockitColors.brandText)
         }
     }
 }
-
-private data class HomeToolStyle(
-    val icon: ImageVector,
-    val accent: Color,
-    val background: Color,
-    val wave: Color
-)
 
 private fun parseBalance(text: String): Long? = Money.parseBalance(text)

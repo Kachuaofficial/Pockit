@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -26,7 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.invatech.pockit.ui.common.motion.M3Spring
+import com.invatech.pockit.ui.common.motion.MotionSettings
+import com.invatech.pockit.ui.common.motion.pockitIconMotion
+import com.invatech.pockit.ui.theme.PockitColors
 import com.invatech.pockit.ui.space.model.CurrentUserId
 import com.invatech.pockit.ui.space.model.Space
 import com.invatech.pockit.ui.space.util.BalanceCalculator
@@ -56,10 +61,11 @@ fun SpaceCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val motion by MotionSettings.enabled.collectAsState()
 
     // Smooth tactile spring animation on touch
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.965f else 1f,
+        targetValue = if (motion && isPressed) 0.965f else 1f,
         animationSpec = M3Spring.touchFeedback(),
         label = "space_card_press_scale"
     )
@@ -73,22 +79,24 @@ fun SpaceCard(
         else -> "All settled"
     }
 
-    val badgeBackground by animateColorAsState(
-        targetValue = when {
-            myBalance > 0.5 -> com.invatech.pockit.ui.theme.PockitElevated
-            myBalance < -0.5 -> com.invatech.pockit.ui.theme.PockitElevated
-            else -> com.invatech.pockit.ui.theme.PockitElevated
-        },
-        animationSpec = M3Spring.fastEffects(),
-        label = "status_badge_color"
-    )
+    val badgeBackground = when {
+        myBalance > 0.5 -> PockitColors.successSoft
+        myBalance < -0.5 -> PockitColors.dangerSoft
+        else -> PockitColors.elevated
+    }
+    val badgeText = when {
+        myBalance > 0.5 -> PockitColors.success
+        myBalance < -0.5 -> PockitColors.danger
+        else -> PockitColors.textMuted
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
             .clip(RoundedCornerShape(30.dp))
-            .background(space.accent)
+            .background(PockitColors.surface)
+            .border(1.dp, PockitColors.border, RoundedCornerShape(30.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -101,7 +109,7 @@ fun SpaceCard(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(com.invatech.pockit.ui.theme.PockitElevated),
+                    .background(space.accent),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = space.emoji, style = MaterialTheme.typography.headlineMedium)
@@ -116,12 +124,12 @@ fun SpaceCard(
                     text = space.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Ink
+                    color = PockitColors.text
                 )
                 Text(
                     text = "${space.members.size} members · ${formatMoney(space.totalSpent)} spent",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Ink.copy(alpha = 0.65f)
+                    color = PockitColors.textMuted
                 )
             }
 
@@ -129,14 +137,14 @@ fun SpaceCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(com.invatech.pockit.ui.theme.PockitOrange),
+                    .background(PockitColors.primarySoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = null,
-                    tint = com.invatech.pockit.ui.theme.PockitBackground,
-                    modifier = Modifier.size(22.dp)
+                    tint = PockitColors.brandText,
+                    modifier = Modifier.size(22.dp).pockitIconMotion(interactionSource)
                 )
             }
         }
@@ -146,7 +154,7 @@ fun SpaceCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvatarStack(
                 members = space.members,
-                borderColor = space.accent,
+                borderColor = PockitColors.surface,
                 modifier = Modifier.weight(1f)
             )
             Surface(color = badgeBackground, shape = CircleShape) {
@@ -154,7 +162,7 @@ fun SpaceCard(
                     text = statusText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Ink,
+                    color = badgeText,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }

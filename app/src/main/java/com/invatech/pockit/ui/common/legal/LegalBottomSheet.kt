@@ -35,13 +35,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Copyright
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.outlined.Copyright
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,9 +76,9 @@ enum class LegalDocType(
     val title: String,
     val icon: ImageVector
 ) {
-    PRIVACY_POLICY("Privacy Policy", Icons.Rounded.Shield),
-    TERMS_OF_SERVICE("Terms & Conditions", Icons.Rounded.Description),
-    COPYRIGHTS("Copyright & Legal", Icons.Rounded.Copyright)
+    PRIVACY_POLICY("Privacy Policy", Icons.Outlined.Shield),
+    TERMS_OF_SERVICE("Terms & Conditions", Icons.Outlined.Description),
+    COPYRIGHTS("Copyright & Legal", Icons.Outlined.Copyright)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -267,7 +267,7 @@ private fun PrivacyPolicyContent() {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.VerifiedUser,
+                    imageVector = Icons.Outlined.VerifiedUser,
                     contentDescription = null,
                     tint = Ink,
                     modifier = Modifier.size(24.dp)
@@ -302,7 +302,7 @@ private fun PrivacyPolicyContent() {
         LegalSection(
             number = "4",
             title = "Third-Party Services & Advertising",
-            body = "Pockit uses Google Identity for sign-in, Firebase for account sync and push delivery, and Google AdMob for banner, native and optional rewarded ads. Reward videos are shown only after you choose a clearly labelled offer. Depending on that offer, completion either stores a 24-hour feature unlock locally or credits the displayed number of no-cash-value Pockit Coins to your account. AdMob and its advertising partners may process device identifiers and ad interaction data. Consent choices can be managed through the app's ad privacy controls. Firebase App Check and Play Integrity help verify authentic app requests. Pockit does not sell subscriptions or virtual coins."
+            body = "Pockit uses Google Identity for sign-in, Firebase for account sync and push delivery, Google AdMob for banner, native and optional rewarded ads, and Google Play Billing for optional Pockit Pro subscriptions. Reward videos are shown only after you choose a clearly labelled offer. Depending on that offer, completion either stores a 24-hour feature unlock locally or credits the displayed number of no-cash-value Pockit Coins to your account. AdMob and its advertising partners may process device identifiers and ad interaction data. Consent choices can be managed through the app's ad privacy controls. Firebase App Check and Play Integrity help verify authentic app requests. Pockit does not sell virtual coins."
         )
 
         LegalSection(
@@ -328,7 +328,7 @@ private fun TermsOfServiceContent() {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Gavel,
+                    imageVector = Icons.Outlined.Gavel,
                     contentDescription = null,
                     tint = Ink,
                     modifier = Modifier.size(24.dp)
@@ -378,7 +378,7 @@ private fun TermsOfServiceContent() {
             body = "These Terms are governed by and construed in accordance with the laws of India. Any legal dispute shall be subject to the exclusive jurisdiction of the competent courts in India."
         )
         LegalSection(number = "7", title = "Advertising, coins and reminders",
-            body = "Pockit is supported by advertising and does not sell subscriptions or virtual coins. Banner and native ads may appear during everyday use. Reward videos are optional and appear only after you select a clearly labelled offer. A completed offer may unlock a named feature for 24 hours or credit 200 Pockit Coins; closing early grants no reward. Coins have no cash value, cannot be purchased, transferred or withdrawn, and may be spent on optional in-app actions such as payment reminders. Each reminder currently costs 100 coins and is subject to anti-spam limits. Core personal expense tracking remains available without watching rewarded ads.")
+            body = "Pockit is supported by advertising and offers an optional auto-renewing Pro subscription through Google Play. Banner and native ads may appear during everyday use; Pro removes them. Reward videos are optional and appear only after you select a clearly labelled offer. A completed offer may unlock a named feature for 24 hours or credit 200 Pockit Coins; closing early grants no reward. Coins have no cash value, cannot be purchased, transferred or withdrawn, and may be spent on optional in-app actions such as payment reminders. Each reminder currently costs 100 coins and is subject to anti-spam limits. Core personal expense tracking remains available without watching rewarded ads or subscribing.")
     }
 }
 
@@ -395,7 +395,7 @@ private fun CopyrightContent() {
                 Text(
                     text = "Â© 2026 Pockit Technologies Inc.",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = Ink
                 )
                 Spacer(modifier = Modifier.height(4.dp))

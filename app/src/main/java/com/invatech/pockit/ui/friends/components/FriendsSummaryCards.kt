@@ -25,14 +25,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -110,7 +110,7 @@ fun FriendsSummaryCards(
                     Text(
                         text = "Friends & Khata",
                         fontSize = 28.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -138,7 +138,7 @@ fun FriendsSummaryCards(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QrCode2,
+                            imageVector = Icons.Outlined.QrCode2,
                             contentDescription = "My QR",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(15.dp)
@@ -165,7 +165,7 @@ fun FriendsSummaryCards(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
+                            imageVector = Icons.Outlined.QrCodeScanner,
                             contentDescription = "Scan",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(15.dp)
@@ -208,7 +208,7 @@ fun FriendsSummaryCards(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowDownward,
+                                imageVector = Icons.Outlined.ArrowDownward,
                                 contentDescription = null,
                                 tint = if (isDark) DarkBackground else MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(14.dp)
@@ -226,12 +226,12 @@ fun FriendsSummaryCards(
                     Text(
                         text = formatMoney(animatedYoullGet.toDouble()),
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = if (isDark) DarkTextPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
 
                     Text(
-                        text = "Lent",
+                        text = "They owe you",
                         fontSize = 11.sp,
                         color = if (isDark) DarkTextSecondary else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f)
                     )
@@ -260,7 +260,7 @@ fun FriendsSummaryCards(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
+                                imageVector = Icons.Outlined.ArrowUpward,
                                 contentDescription = null,
                                 tint = if (isDark) DarkBackground else MaterialTheme.colorScheme.onTertiary,
                                 modifier = Modifier.size(14.dp)
@@ -278,12 +278,12 @@ fun FriendsSummaryCards(
                     Text(
                         text = formatMoney(animatedYoullGive.toDouble()),
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = if (isDark) DarkTextPrimary else MaterialTheme.colorScheme.onTertiaryContainer
                     )
 
                     Text(
-                        text = "Borrowed",
+                        text = "You owe them",
                         fontSize = 11.sp,
                         color = if (isDark) DarkTextSecondary else MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.65f)
                     )
@@ -330,7 +330,7 @@ fun FriendsSummaryCards(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
+                            imageVector = Icons.Outlined.Add,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(18.dp)
@@ -344,7 +344,7 @@ fun FriendsSummaryCards(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
-                            text = "Gave money or borrowed from a friend",
+                            text = "Keep track of who owes whom",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
                         )
@@ -352,7 +352,7 @@ fun FriendsSummaryCards(
                 }
 
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(16.dp)
@@ -373,7 +373,7 @@ fun FriendsSummaryCards(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Rounded.Search,
+                    imageVector = Icons.Outlined.Search,
                     contentDescription = "Search",
                     tint = InkMuted,
                     modifier = Modifier.size(20.dp)
@@ -383,7 +383,7 @@ fun FriendsSummaryCards(
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { onSearchQueryChange("") }) {
                         Icon(
-                            imageVector = Icons.Rounded.Clear,
+                            imageVector = Icons.Outlined.Clear,
                             contentDescription = "Clear",
                             tint = InkMuted,
                             modifier = Modifier.size(18.dp)

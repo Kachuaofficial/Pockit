@@ -5,11 +5,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -106,7 +106,7 @@ fun WealthScreen(
         }
         item {
             Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add account")
+                Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Add account")
             }
         }
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -116,14 +116,14 @@ fun WealthScreen(
         items(state.accounts, key = { it.id }) { account ->
             Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (account.type.isAsset) Icons.Rounded.AccountBalance else Icons.Rounded.CreditCard, null)
+                    Icon(if (account.type.isAsset) Icons.Outlined.AccountBalance else Icons.Outlined.CreditCard, null)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(account.name, fontWeight = FontWeight.Bold)
                         Text(account.type.label + if (account.reservedPaise > 0) " · ${Money.format(account.reservedPaise)} reserved" else "", style = MaterialTheme.typography.bodySmall)
                     }
                     Text((if (account.type.isAsset) "" else "−") + Money.format(account.balancePaise), fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { vm.delete(account.id) }) { Icon(Icons.Rounded.Delete, "Delete account") }
+                    IconButton(onClick = { vm.delete(account.id) }) { Icon(Icons.Outlined.Delete, "Delete account") }
                 }
             }
         }
@@ -136,7 +136,7 @@ private fun SummaryCard(title: String, value: String, subtitle: String, color: C
     Surface(modifier, color = color, shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -161,15 +161,15 @@ private fun AddAccountDialog(
         title = { Text("Add money account") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Account name") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text("Account name") }, singleLine = true, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 Box {
-                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(type.label) }
+                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitOutlinedButtonColors()) { Text(type.label) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         WealthAccountType.entries.forEach { option -> DropdownMenuItem(text = { Text(option.label) }, onClick = { type = option; menu = false }) }
                     }
                 }
-                OutlinedTextField(balanceText, { balanceText = it }, label = { Text(if (type.isAsset) "Current balance (₹)" else "Outstanding amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                if (type.isLiquid) OutlinedTextField(reserveText, { reserveText = it }, label = { Text("Protected reserve (₹, optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(balanceText, { balanceText = it }, label = { Text(if (type.isAsset) "Current balance (₹)" else "Outstanding amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
+                if (type.isLiquid) OutlinedTextField(reserveText, { reserveText = it }, label = { Text("Protected reserve (₹, optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
             }
         },
         confirmButton = {
@@ -178,6 +178,6 @@ private fun AddAccountDialog(
                 enabled = !busy && name.isNotBlank() && balance != null && reserve != null && reserve <= balance
             ) { Text(if (busy) "Saving…" else "Add") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } }
     )
 }

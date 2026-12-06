@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +41,8 @@ import com.invatech.pockit.ui.space.util.formatMoney
 import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.Mint
 import com.invatech.pockit.ui.theme.Peach
+import com.invatech.pockit.ui.theme.PockitColors
+import com.invatech.pockit.ui.common.motion.MotionSettings
 
 @Composable
 fun SettleUpCard(
@@ -49,8 +53,9 @@ fun SettleUpCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = PockitColors.surface,
         shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, PockitColors.border),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -72,8 +77,9 @@ fun SettleUpCard(
 
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
+                    val motion by MotionSettings.enabled.collectAsState()
                     val buttonScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.92f else 1f,
+                        targetValue = if (motion && isPressed) 0.94f else 1f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
@@ -103,12 +109,12 @@ fun SettleUpCard(
                         when {
                             isPending -> {
                                 Surface(
-                                    color = Peach,
+                                    color = PockitColors.warningSoft,
                                     shape = CircleShape
                                 ) {
                                     Text(
                                         text = "Pending approval",
-                                        color = Ink,
+                                        color = PockitColors.warning,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -117,7 +123,7 @@ fun SettleUpCard(
                             }
                             from.isYou -> {
                                 Surface(
-                                    color = Mint,
+                                    color = PockitColors.primary,
                                     shape = CircleShape,
                                     modifier = Modifier
                                         .scale(buttonScale)
@@ -130,7 +136,7 @@ fun SettleUpCard(
                                 ) {
                                     Text(
                                         text = "I have Paid",
-                                        color = Ink,
+                                        color = PockitColors.onPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -139,7 +145,7 @@ fun SettleUpCard(
                             }
                             to.isYou -> {
                                 Surface(
-                                    color = Mint,
+                                    color = PockitColors.primary,
                                     shape = CircleShape,
                                     modifier = Modifier
                                         .scale(buttonScale)
@@ -152,7 +158,7 @@ fun SettleUpCard(
                                 ) {
                                     Text(
                                         text = "Settle",
-                                        color = Ink,
+                                        color = PockitColors.onPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)

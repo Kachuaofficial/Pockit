@@ -53,6 +53,7 @@ import com.invatech.pockit.ui.space.model.SpaceEmojis
 import com.invatech.pockit.ui.space.model.SpaceType
 import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.Mint
+import com.invatech.pockit.ui.theme.PockitColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,7 +133,7 @@ fun CreateSpaceSheet(
                 Surface(
                     onClick = { spaceType = SpaceType.BILL_SPLIT },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (spaceType == SpaceType.BILL_SPLIT) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                    color = if (spaceType == SpaceType.BILL_SPLIT) PockitColors.primarySoft else PockitColors.surface,
                     border = BorderStroke(
                         width = if (spaceType == SpaceType.BILL_SPLIT) 2.dp else 1.dp,
                         color = if (spaceType == SpaceType.BILL_SPLIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -163,7 +164,7 @@ fun CreateSpaceSheet(
                 Surface(
                     onClick = { spaceType = SpaceType.HOUSEHOLD },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (spaceType == SpaceType.HOUSEHOLD) Mint.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
+                    color = if (spaceType == SpaceType.HOUSEHOLD) PockitColors.primarySoft else PockitColors.surface,
                     border = BorderStroke(
                         width = if (spaceType == SpaceType.HOUSEHOLD) 2.dp else 1.dp,
                         color = if (spaceType == SpaceType.HOUSEHOLD) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)

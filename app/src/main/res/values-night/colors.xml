@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark mirror of DarkPockitPalette (ui/theme/PockitPalette.kt). Keep in sync. -->
+<resources>
+    <color name="pockit_background">#FF12110E</color>
+    <color name="pockit_surface">#FF1C1B17</color>
+    <color name="pockit_primary">#FFF2CF57</color>
+    <color name="pockit_on_primary">#FF23231D</color>
+    <color name="pockit_primary_soft">#FF3A3216</color>
+    <color name="pockit_on_primary_soft">#FFF7DE85</color>
+    <color name="pockit_text">#FFF3F0E8</color>
+    <color name="pockit_text_muted">#FFBDB8AC</color>
+</resources>

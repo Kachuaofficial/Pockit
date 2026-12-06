@@ -26,10 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,8 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.splashscreen.SplashScreenViewProvider
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.invatech.pockit.data.ads.AdManager
 import com.invatech.pockit.data.ads.ConsentManager
@@ -91,6 +99,13 @@ class MainActivity : FragmentActivity() {
         if (::inAppUpdateManager.isInitialized) {
             inAppUpdateManager.onResumeCheck(this)
         }
+    }
+
+    /** Leaving the app refreshes any placed home-screen widget with the latest cached balance. */
+    override fun onStop() {
+        super.onStop()
+        com.invatech.pockit.glance.PockitWidgetManager.updateWidget(this)
+        if (!isChangingConfigurations) com.invatech.pockit.ui.coach.CoachViewModel.onAppBackgrounded()
     }
 
     override fun onDestroy() {
@@ -151,12 +166,37 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
+     * Hands off from the system splash (Android 12+ native, compat below) to the Compose splash on
+     * the same cream background: the logo shrinks and fades instead of cutting. Some API 31 launches
+     * have no icon view, so anything unexpected just removes the splash.
+     */
+    private fun animateSystemSplashExit(provider: SplashScreenViewProvider) {
+        val icon = runCatching { provider.iconView }.getOrNull()
+        if (icon == null || !MotionSettings.enabled.value) {
+            provider.remove()
+            return
+        }
+        provider.view.animate().alpha(0f).setDuration(260L).start()
+        icon.animate()
+            .scaleX(0.55f).scaleY(0.55f).alpha(0f)
+            .setDuration(220L)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            // onAnimationEnd also runs on cancel, so the splash view can never be left behind.
+            .setListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) = provider.remove()
+            })
+            .start()
+    }
+
+    /**
      * Creates Android services and Compose content, then selects onboarding, sign-in, app lock or
      * the main graph. Notification/widget intents are held until navigation can consume them.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // The system splash ends on Compose's first frame; its logo shrinks away while Momo drops in.
+        splashScreen.setOnExitAnimationListener(::animateSystemSplashExit)
         enableEdgeToEdge()
 
         pendingRoute = intent.getStringExtra("navigate_to")
@@ -179,6 +219,9 @@ class MainActivity : FragmentActivity() {
             AdManager.initialize(this)
         }
 
+        // Widget/notification launches skip the brand beat and open as soon as auth is known.
+        val launchedForAction = pendingRoute != null || pendingOpenAddExpense
+
         setContent(
             parent = window.decorView.createLifecycleAwareWindowRecomposer(
                 MotionSettings.durationScale, lifecycle
@@ -198,6 +241,29 @@ class MainActivity : FragmentActivity() {
             var isAppLocked by remember {
                 mutableStateOf(biometricAuthManager.isBiometricEnabled && biometricAuthManager.canAuthenticate())
             }
+            var signingOut by remember { mutableStateOf(false) }
+            var playLoginIntro by remember { mutableStateOf(false) }
+            var lastSignedIn by remember { mutableStateOf(uiState.isSignedIn) }
+
+            // Observe the host auth state: LoginScreen may leave composition before its own
+            // success callback gets a frame after Firebase completes sign-in.
+            LaunchedEffect(uiState.isSignedIn) {
+                if (uiState.isSignedIn && !lastSignedIn) {
+                    isAppLocked = biometricAuthManager.isBiometricEnabled && biometricAuthManager.canAuthenticate()
+                    playLoginIntro = true
+                }
+                lastSignedIn = uiState.isSignedIn
+            }
+
+            // First remove the authenticated graph and its Firestore collectors, then revoke auth.
+            LaunchedEffect(signingOut) {
+                if (signingOut) {
+                    withFrameNanos { }
+                    authViewModel.signOut()
+                    isAppLocked = false
+                    signingOut = false
+                }
+            }
 
             // Sync FCM push token when user is logged in
             LaunchedEffect(uiState.isSignedIn) {
@@ -208,7 +274,8 @@ class MainActivity : FragmentActivity() {
 
             val isUpdateDownloaded by inAppUpdateManager.isUpdateDownloaded.collectAsState()
 
-            var showSplash by remember { mutableStateOf(true) }
+            // Saveable so rotation/theme recreation does not replay the splash.
+            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
 
             // Dismiss the static system splash immediately so our animated splash screen takes over smoothly
             splashScreen.setKeepOnScreenCondition { false }
@@ -228,16 +295,11 @@ class MainActivity : FragmentActivity() {
                                 AnimatedSplashScreen(
                                     isCheckingAuth = uiState.isCheckingAuth, onSplashFinished = {
                                         showSplash = false
-                                    })
+                                    }, skipIntro = launchedForAction)
                             } else {
-                                Crossfade(
-                                    targetState = uiState.isSignedIn to isAppLocked,
-                                    animationSpec = tween(
-                                        durationMillis = com.invatech.pockit.ui.common.motion.M3Duration.Medium3,
-                                        easing = com.invatech.pockit.ui.common.motion.M3Easing.Emphasized
-                                    ),
-                                    label = "auth_screen_crossfade"
-                                ) { (isSignedIn, isLocked) ->
+                                // Auth boundaries switch immediately so a signed-out account's
+                                // collectors cannot survive in an outgoing Crossfade frame.
+                                run {
                                     when {
                                         !onboarded -> {
                                             com.invatech.pockit.ui.finance.OnboardingScreen {
@@ -247,16 +309,14 @@ class MainActivity : FragmentActivity() {
                                             }
                                         }
 
-                                        !isSignedIn -> {
+                                        signingOut -> Unit
+
+                                        !uiState.isSignedIn -> {
                                             LoginScreen(
-                                                viewModel = authViewModel, onLoginSuccess = {
-                                                    isAppLocked =
-                                                        biometricAuthManager.isBiometricEnabled && biometricAuthManager.canAuthenticate()
-                                                    checkNotificationPermissionAndSyncToken()
-                                                })
+                                                viewModel = authViewModel, onLoginSuccess = {})
                                         }
 
-                                        isLocked -> {
+                                        isAppLocked -> {
                                             AppLockScreen(
                                                 onUnlockRequest = {
                                                     biometricAuthManager.promptBiometric(
@@ -267,17 +327,29 @@ class MainActivity : FragmentActivity() {
                                         }
 
                                         else -> {
-                                            PockitApp(
+                                            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                                            val sessionOwner = remember(uid) {
+                                                object : ViewModelStoreOwner {
+                                                    override val viewModelStore = ViewModelStore()
+                                                }
+                                            }
+                                            DisposableEffect(sessionOwner) {
+                                                onDispose { sessionOwner.viewModelStore.clear() }
+                                            }
+                                            CompositionLocalProvider(LocalViewModelStoreOwner provides sessionOwner) {
+                                                PockitApp(
                                                 initialRoute = pendingRoute,
                                                 openAddExpense = pendingOpenAddExpense,
                                                 onRouteHandled = { pendingRoute = null },
                                                 onAddExpenseHandled = {
                                                     pendingOpenAddExpense = false
                                                 },
+                                                playIntroAfterLogin = playLoginIntro,
+                                                onLoginIntroStarted = { playLoginIntro = false },
                                                 onSignOut = {
-                                                    isAppLocked = true
-                                                    authViewModel.signOut()
+                                                    signingOut = true
                                                 })
+                                            }
                                         }
                                     }
                                 }
@@ -304,15 +376,15 @@ class MainActivity : FragmentActivity() {
                                     Text(
                                         text = "Update ready. Restart to apply.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White,
+                                        color = com.invatech.pockit.ui.theme.PockitColors.text,
                                         modifier = Modifier.weight(1f)
                                     )
                                     TextButton(
-                                        onClick = { inAppUpdateManager.completeUpdate() }) {
+                                        onClick = { inAppUpdateManager.completeUpdate() }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) {
                                         Text(
                                             text = "RESTART",
                                             fontWeight = FontWeight.Bold,
-                                            color = com.invatech.pockit.ui.theme.PockitOrange
+                                            color = com.invatech.pockit.ui.theme.PockitColors.brandText
                                         )
                                     }
                                 }

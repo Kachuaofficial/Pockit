@@ -1,7 +1,7 @@
 package com.invatech.pockit.ui.friends
 
+import com.invatech.pockit.ui.theme.PockitColors
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,14 +23,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,13 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.invatech.pockit.R
 import com.invatech.pockit.domain.Money
 import com.invatech.pockit.ui.common.UserAvatar
 import com.invatech.pockit.ui.friends.model.ExpenseDirection
@@ -144,8 +141,8 @@ internal fun UnifiedFriendsOverview(
                 Text(
                     text = "Friends (${rows.size})",
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF21182A)
+                    fontWeight = FontWeight.Bold,
+                    color = PockitColors.text
                 )
             }
             if (rows.isEmpty()) {
@@ -163,27 +160,23 @@ internal fun UnifiedFriendsOverview(
 @Composable
 private fun FriendsHero() {
     Box(Modifier.fillMaxWidth().height(152.dp)) {
+        val soft = PockitColors.primarySoft
+        val cream = PockitColors.elevated
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color(0xFFFFDDEA), radius = size.minDimension * .44f, center = Offset(size.width * .79f, size.height * .55f))
-            drawCircle(Color(0xFFF4E5FF).copy(alpha = .88f), radius = size.minDimension * .29f, center = Offset(size.width * .91f, size.height * .31f))
-            drawCircle(Color(0xFFFFEDF4), radius = size.minDimension * .24f, center = Offset(size.width * .64f, size.height * .71f))
+            drawCircle(soft, radius = size.minDimension * .44f, center = Offset(size.width * .79f, size.height * .55f))
+            drawCircle(cream.copy(alpha = .88f), radius = size.minDimension * .29f, center = Offset(size.width * .91f, size.height * .31f))
+            drawCircle(soft, radius = size.minDimension * .24f, center = Offset(size.width * .64f, size.height * .71f))
         }
         Column(Modifier.align(Alignment.CenterStart)) {
-            Text("Friends", fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = Color(0xFF21152B))
+            Text("Friends", fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = PockitColors.text)
             Spacer(Modifier.height(3.dp))
             Text(
                 "Send, receive or settle money\nwith your friends",
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
-                color = Color(0xFF695D70)
+                color = PockitColors.textMuted
             )
         }
-        Image(
-            painter = painterResource(R.drawable.pockit_friends_panda),
-            contentDescription = "Pockit panda holding a phone",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.BottomEnd).size(width = 172.dp, height = 142.dp)
-        )
     }
 }
 
@@ -191,22 +184,22 @@ private fun FriendsHero() {
 private fun FriendSearch(value: String, onQueryChange: (String) -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = Color.White.copy(alpha = .94f),
+        color = PockitColors.surface.copy(alpha = .94f),
         shadowElevation = 8.dp,
         tonalElevation = 1.dp,
         modifier = Modifier.fillMaxWidth().height(58.dp)
     ) {
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = Color(0xFF5A4368), modifier = Modifier.size(26.dp))
+            Icon(Icons.Outlined.Search, null, tint = PockitColors.textMuted, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(13.dp))
             BasicTextField(
                 value = value,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFF2B2033), fontSize = 16.sp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = PockitColors.text, fontSize = 16.sp),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
-                    if (value.isEmpty()) Text("Search friend by name...", color = Color(0xFF776B7D), fontSize = 16.sp)
+                    if (value.isEmpty()) Text("Search friend by name...", color = PockitColors.textMuted, fontSize = 16.sp)
                     inner()
                 }
             )
@@ -217,11 +210,11 @@ private fun FriendSearch(value: String, onQueryChange: (String) -> Unit) {
 @Composable
 private fun FriendFilters(selected: OverviewFilter, onSelect: (OverviewFilter) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip("All Friends", OverviewFilter.ALL, selected, Color.White, Icons.Rounded.Groups, onSelect, Modifier.weight(1.2f))
-        FilterChip("You'll Get", OverviewFilter.GET, selected, Color(0xFF08B874), Icons.Rounded.ArrowDownward, onSelect, Modifier.weight(1f))
-        FilterChip("You'll Give", OverviewFilter.GIVE, selected, Color(0xFFFF477C), Icons.Rounded.ArrowUpward, onSelect, Modifier.weight(1f))
-        Surface(shape = CircleShape, color = Color.White, shadowElevation = 4.dp, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Rounded.Tune, "Filter friends", tint = Color(0xFF4F345F), modifier = Modifier.padding(13.dp))
+        FilterChip("All Friends", OverviewFilter.ALL, selected, PockitColors.text, Icons.Outlined.Groups, onSelect, Modifier.weight(1.2f))
+        FilterChip("You'll Get", OverviewFilter.GET, selected, PockitColors.success, Icons.Outlined.ArrowDownward, onSelect, Modifier.weight(1f))
+        FilterChip("You'll Give", OverviewFilter.GIVE, selected, PockitColors.danger, Icons.Outlined.ArrowUpward, onSelect, Modifier.weight(1f))
+        Surface(shape = CircleShape, color = PockitColors.surface, shadowElevation = 4.dp, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Outlined.Tune, "Filter friends", tint = PockitColors.textMuted, modifier = Modifier.padding(13.dp))
         }
     }
 }
@@ -239,14 +232,14 @@ private fun FilterChip(
     val active = selected == type
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = if (active) Color(0xFFFF3F78) else Color.White,
+        color = if (active) PockitColors.primary else PockitColors.surface,
         shadowElevation = if (active) 7.dp else 3.dp,
         modifier = modifier.height(48.dp).clickable { onSelect(type) }
     ) {
         Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = if (active) Color.White else accent, modifier = Modifier.size(19.dp))
+            Icon(icon, null, tint = if (active) PockitColors.onPrimary else accent, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(5.dp))
-            Text(label, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else Color(0xFF2D2235))
+            Text(label, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) PockitColors.onPrimary else PockitColors.text)
         }
     }
 }
@@ -254,31 +247,30 @@ private fun FilterChip(
 @Composable
 private fun BalanceSummary(totalGet: Long, totalGive: Long) {
     Box(
-        Modifier.fillMaxWidth().height(124.dp).shadow(6.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
-            .background(Brush.horizontalGradient(listOf(Color.White, Color(0xFFFFEDF4))))
+        Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(24.dp))
+            .background(PockitColors.elevated)
     ) {
-        Canvas(Modifier.matchParentSize()) { drawSummaryWaves() }
         Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 94.dp), verticalAlignment = Alignment.CenterVertically) {
             BalanceMetric("You'll Get", totalGet, true, Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(64.dp).background(Color(0xFFE8DCE9)))
+            Box(Modifier.width(1.dp).height(64.dp).background(PockitColors.border))
             BalanceMetric("You'll Give", totalGive, false, Modifier.weight(1f).padding(start = 16.dp))
         }
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 17.dp).size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFFC1D6)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Color(0xFFFF3F78), modifier = Modifier.size(38.dp))
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 17.dp).size(64.dp).clip(RoundedCornerShape(20.dp)).background(PockitColors.primary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.AccountBalanceWallet, null, tint = PockitColors.onPrimary, modifier = Modifier.size(38.dp))
         }
     }
 }
 
 @Composable
 private fun BalanceMetric(label: String, amount: Long, get: Boolean, modifier: Modifier) {
-    val color = if (get) Color(0xFF07B875) else Color(0xFFFF3F78)
+    val color = if (get) PockitColors.success else PockitColors.danger
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(27.dp).clip(CircleShape).background(color.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
-                Icon(if (get) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward, null, tint = color, modifier = Modifier.size(17.dp))
+                Icon(if (get) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward, null, tint = color, modifier = Modifier.size(17.dp))
             }
             Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF33263A))
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PockitColors.text)
         }
         Text(Money.format(amount), fontSize = 20.sp, fontWeight = FontWeight.Black, color = color, maxLines = 1)
     }
@@ -288,27 +280,26 @@ private fun BalanceMetric(label: String, amount: Long, get: Boolean, modifier: M
 private fun UnifiedFriendCard(row: OverviewFriend, modifier: Modifier = Modifier) {
     val index = (row.name.hashCode().absoluteValue % 4)
     val palettes = listOf(
-        listOf(Color(0xFFFDF9FF), Color(0xFFEAD9FF)),
-        listOf(Color(0xFFFFFCF4), Color(0xFFFFE4A8)),
-        listOf(Color(0xFFFFF8FA), Color(0xFFFFD5E3)),
-        listOf(Color(0xFFF8FBFF), Color(0xFFDDE9FF))
+        listOf(PockitColors.surface, PockitColors.elevated),
+        listOf(PockitColors.surface, PockitColors.primarySoft),
+        listOf(PockitColors.surface, PockitColors.primarySoft),
+        listOf(PockitColors.surface, PockitColors.tintCool)
     )
     Box(
-        modifier.fillMaxWidth().height(104.dp).shadow(3.dp, RoundedCornerShape(25.dp)).clip(RoundedCornerShape(25.dp))
-            .background(Brush.horizontalGradient(listOf(Color.White, palettes[index][0]))).clickable(onClick = row.onClick)
+        modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(24.dp))
+            .background(PockitColors.surface).clickable(onClick = row.onClick)
     ) {
-        Canvas(Modifier.matchParentSize()) { drawCardWaves(palettes[index][1]) }
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (row.isConnected) UserAvatar(row.friendId, row.name, Modifier.size(58.dp)) else InitialAvatar(row.name, palettes[index][1])
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text(row.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF26172F), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(row.subtitle, fontSize = 12.sp, color = Color(0xFF706476), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PockitColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.subtitle, fontSize = 12.sp, color = PockitColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(if (row.isConnected) "Connected" else "Personal", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C45BE))
+                Text(if (row.isConnected) "Connected" else "Personal", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PockitColors.brandText)
             }
             FriendBalance(row.balancePaise)
-            Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFF392643), modifier = Modifier.size(24.dp))
+            Icon(Icons.Outlined.ChevronRight, null, tint = PockitColors.text, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -316,7 +307,7 @@ private fun UnifiedFriendCard(row: OverviewFriend, modifier: Modifier = Modifier
 @Composable
 private fun InitialAvatar(name: String, color: Color) {
     Box(Modifier.size(58.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        Text(name.trim().firstOrNull()?.uppercase() ?: "?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5D318D))
+        Text(name.trim().firstOrNull()?.uppercase() ?: "?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = PockitColors.brandText)
     }
 }
 
@@ -324,18 +315,18 @@ private fun InitialAvatar(name: String, color: Color) {
 private fun FriendBalance(balance: Long) {
     when {
         balance > 0 -> Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 8.dp)) {
-            Text("You'll Get", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF078C5D))
-            Text(Money.format(balance), fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color(0xFF08AE72), maxLines = 1)
+            Text("You'll Get", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PockitColors.success)
+            Text(Money.format(balance), fontSize = 17.sp, fontWeight = FontWeight.Black, color = PockitColors.success, maxLines = 1)
         }
         balance < 0 -> Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 8.dp)) {
-            Text("You'll Give", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB62B56))
-            Text(Money.format(balance.absoluteValue), fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF3F78), maxLines = 1)
+            Text("You'll Give", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PockitColors.danger)
+            Text(Money.format(balance.absoluteValue), fontSize = 17.sp, fontWeight = FontWeight.Black, color = PockitColors.danger, maxLines = 1)
         }
-        else -> Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFFEFE3FF), modifier = Modifier.padding(end = 8.dp)) {
+        else -> Surface(shape = RoundedCornerShape(14.dp), color = PockitColors.elevated, modifier = Modifier.padding(end = 8.dp)) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF7640B5), modifier = Modifier.size(14.dp))
+                Icon(Icons.Outlined.CheckCircle, null, tint = PockitColors.brandText, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Settled", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF63379A))
+                Text("Settled", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PockitColors.brandText)
             }
         }
     }
@@ -343,10 +334,10 @@ private fun FriendBalance(balance: Long) {
 
 @Composable
 private fun EmptyFriends(query: String, onAdd: () -> Unit) {
-    Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().clickable(onClick = onAdd)) {
+    Surface(shape = RoundedCornerShape(24.dp), color = PockitColors.surface, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().clickable(onClick = onAdd)) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (query.isBlank()) "No friends yet" else "No matching friends", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Add a friend or change your search and filter.", color = Color(0xFF746978), fontSize = 13.sp)
+            Text("Add a friend or change your search and filter.", color = PockitColors.textMuted, fontSize = 13.sp)
         }
     }
 }
@@ -355,25 +346,25 @@ private fun EmptyFriends(query: String, onAdd: () -> Unit) {
 private fun AddFriendButton(onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(25.dp),
-        color = Color(0xFFFF3F78),
+        color = PockitColors.primary,
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick)
     ) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text("+", fontSize = 30.sp, color = Color.White, fontWeight = FontWeight.Light)
+            Text("+", fontSize = 30.sp, color = PockitColors.onPrimary, fontWeight = FontWeight.Light)
             Spacer(Modifier.width(10.dp))
-            Text("Add New Friend", fontSize = 17.sp, color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Add New Friend", fontSize = 17.sp, color = PockitColors.onPrimary, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-private fun DrawScope.drawSummaryWaves() {
+private fun DrawScope.drawSummaryWaves(tint: Color) {
     val p = Path().apply {
         moveTo(size.width * .53f, size.height)
         cubicTo(size.width * .68f, size.height * .68f, size.width * .76f, size.height * .92f, size.width, size.height * .56f)
         lineTo(size.width, size.height); close()
     }
-    drawPath(p, Color(0xFFFF8FB7).copy(alpha = .22f))
+    drawPath(p, tint.copy(alpha = .22f))
 }
 
 private fun DrawScope.drawCardWaves(accent: Color) {

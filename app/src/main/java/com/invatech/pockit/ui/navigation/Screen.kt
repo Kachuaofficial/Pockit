@@ -6,37 +6,45 @@ package com.invatech.pockit.ui.navigation
  */
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PieChart
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 
+/** [icon] is the outlined line icon from the mockups; [selectedIcon] is shown inside the active pill. */
 sealed class Screen(
-    val route: String, val label: String, val icon: ImageVector
+    val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon
 ) {
-    object Home : Screen("home", "Home", Icons.Rounded.Home)
-    object Friends : Screen("friends", "Friends", Icons.Rounded.People)
-    object Groups : Screen("groups", "Groups", Icons.Rounded.Groups)
-    object Space : Screen("space", "Space", Icons.Rounded.Layers)
+    object Home : Screen("home", "Home", Icons.Outlined.Home)
+    object Friends : Screen("friends", "Friends", Icons.Outlined.People)
+    object Groups : Screen("groups", "Groups", Icons.Outlined.Group)
+    object Space : Screen("space", "Space", Icons.Outlined.Layers)
     object Transactions :
-        Screen("all_transactions", "Transactions", Icons.AutoMirrored.Rounded.ReceiptLong)
+        Screen("all_transactions", "Transactions", Icons.Outlined.SwapHoriz)
 
-    object Insights : Screen("insights", "Insights", Icons.Rounded.BarChart)
-    object Budgets : Screen("budgets", "Budgets", Icons.Rounded.PieChart)
-    object Profile : Screen("profile", "Profile", Icons.Rounded.Person)
-    object Debt : Screen("debt", "Debt Space", Icons.Rounded.AccountBalanceWallet)
+    object Insights : Screen("insights", "Insights", Icons.Outlined.BarChart)
+    object Budgets : Screen("budgets", "Budgets", Icons.Outlined.PieChart)
+    object Profile : Screen("profile", "Profile", Icons.Outlined.Person)
+    object Debt : Screen("debt", "Debt Space", Icons.Outlined.AccountBalanceWallet)
+    object MoneyTools : Screen("money_tools", "Money", Icons.Outlined.AccountBalanceWallet)
 }
 
+/** Primary destinations shown in the bottom navigation. Insights is on Home quick actions. */
 val bottomBarScreens = listOf(
     Screen.Home,
     Screen.Transactions,
     Screen.Groups,
-    Screen.Insights,
+    Screen.MoneyTools,
     Screen.Profile
 )

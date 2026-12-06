@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,27 +61,11 @@ fun FriendItemCard(
     val pressScale by rememberPressScale(interactionSource, pressedScale = 0.96f)
 
     // Cheerful pastel color schemes consistent with Home TransactionItem & RecordDoodleUi
-    val (cardBg, avatarBg, initialColor, amountColor) = remember(balance) {
-        when {
-            balance > 0.01 -> Quadruple(
-                Color(0xFF153026), // Soft Mint (Lent / You'll Get)
-                Color(0xFF285742),
-                Color(0xFF76E5AD),
-                Color(0xFF40D99A)
-            )
-            balance < -0.01 -> Quadruple(
-                Color(0xFF332115), // Soft Coral/Peach (Borrowed / You'll Give)
-                Color(0xFF704226),
-                Color(0xFFFFB454),
-                Color(0xFFFF9A62)
-            )
-            else -> Quadruple(
-                Color(0xFF292037), // Soft Lavender (All Settled)
-                Color(0xFF514064),
-                Color(0xFFD5B4FF),
-                Color(0xFFB67AFF)
-            )
-        }
+    val p = com.invatech.pockit.ui.theme.LocalPockitPalette.current
+    val (cardBg, avatarBg, initialColor, amountColor) = when {
+        balance > 0.01 -> Quadruple(p.surface, p.successSoft, p.success, p.success) // You'll get
+        balance < -0.01 -> Quadruple(p.surface, p.tintWarm, p.warning, p.danger) // You'll give
+        else -> Quadruple(p.surface, p.primarySoft, p.brandText, p.textMuted) // Settled
     }
 
     Row(
@@ -156,14 +140,14 @@ fun FriendItemCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFFF9A39).copy(alpha = 0.3f))
+                            .background(p.warningSoft)
                             .padding(horizontal = 5.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "⏳ Pending",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFB454)
+                            color = p.warning
                         )
                     }
                 }
@@ -204,7 +188,7 @@ fun FriendItemCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
+                                imageVector = Icons.Outlined.CheckCircle,
                                 contentDescription = null,
                                 tint = amountColor,
                                 modifier = Modifier.size(13.dp)
@@ -221,7 +205,7 @@ fun FriendItemCard(
             }
 
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = null,
                 tint = CocoaMuted.copy(alpha = 0.7f),
                 modifier = Modifier.size(18.dp)

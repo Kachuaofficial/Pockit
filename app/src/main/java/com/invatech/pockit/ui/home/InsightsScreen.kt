@@ -50,7 +50,7 @@ fun InsightsScreen(homeViewModel: HomeViewModel = viewModel(), onBack: () -> Uni
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { PageHeading("Insights","A clearer view of your money.",onBack) }
         item { CinematicCard {
-            Text("THIS MONTH",style=MaterialTheme.typography.labelSmall,color=PockitOrange)
+            Text("THIS MONTH",style=MaterialTheme.typography.labelSmall,color=com.invatech.pockit.ui.theme.PockitColors.brandText)
             Text(Money.format(spent),style=MaterialTheme.typography.displayMedium)
             Text("Total spent",color=PockitSecondaryText)
             SpendingSparkline(listOf(0L)+daily,Modifier.fillMaxWidth().height(100.dp))
@@ -84,7 +84,7 @@ fun InsightsScreen(homeViewModel: HomeViewModel = viewModel(), onBack: () -> Uni
             Text(
                 Money.format(Money.sum(weekRows.map { it.amountPaise })),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Text("spent in the last 7 days", color = PockitSecondaryText)
             WeeklyBarChart(weekRows, Modifier.fillMaxWidth().height(88.dp))
@@ -100,7 +100,7 @@ fun InsightsScreen(homeViewModel: HomeViewModel = viewModel(), onBack: () -> Uni
             Text("Make room for what matters",style=MaterialTheme.typography.titleLarge)
             Text("Set a monthly limit and track the categories that need a little more attention.",color=PockitSecondaryText)
             Button(onClick=onBudgets,modifier=Modifier.fillMaxWidth()) { Text("Manage budgets") }
-            TextButton(onClick=onTransactions,modifier=Modifier.fillMaxWidth()) { Text("Explore transactions →") }
+            TextButton(onClick=onTransactions,modifier=Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Explore transactions →") }
         } }
     }
 }

@@ -92,16 +92,16 @@ class CinematicBrandTest {
                 3 -> com.invatech.pockit.ui.finance.GoalsScreen(onBack={})
                 4 -> com.invatech.pockit.ui.finance.PlannerScreen(500000,onBack={})
                 5 -> com.invatech.pockit.ui.finance.UpiReviewScreen(onBack={})
-                6 -> AddWalletTransactionSheet(onDismiss={},onSave={_,_,_,_->})
+                6 -> com.invatech.pockit.ui.home.TransactionFormScreen(vm,com.invatech.pockit.ui.home.model.WalletTransactionType.EXPENSE,onBack={})
                 7 -> com.invatech.pockit.ui.space.components.CreateSpaceSheet(onDismiss={},onCreate={_,_,_,_->})
                 8 -> com.invatech.pockit.ui.space.components.JoinSpaceSheet(onDismiss={},onJoin={com.invatech.pockit.ui.space.model.JoinResult.NotFound},onJoined={})
                 9 -> com.invatech.pockit.ui.notification.NotificationsScreen(androidx.lifecycle.viewmodel.compose.viewModel(),{})
             }
         } } }
-        listOf("profile","friends","budgets","goals","planner","upi","expense-sheet","create-space","join-space","notifications").forEachIndexed { index,name ->
+        listOf("profile","friends","budgets","goals","planner","upi","expense-page","create-space","join-space","notifications").forEachIndexed { index,name ->
             compose.runOnIdle { screen=index }
             compose.waitForIdle()
-            val heading=listOf("Profile","Friends","Budgets","Savings goals","Pocket-money planner","Review payments","Add Expense","Create a space","Join with code","Notifications")[index]
+            val heading=listOf("Profile","Friends","Budgets","Savings goals","Pocket-money planner","Review payments","Add expense","Create a space","Join with code","Notifications")[index]
             compose.onAllNodesWithText(heading).onFirst().assertIsDisplayed()
             val context=instrumentation.targetContext
             File(context.getExternalFilesDir(null),"cinematic-$name.png").outputStream().use {

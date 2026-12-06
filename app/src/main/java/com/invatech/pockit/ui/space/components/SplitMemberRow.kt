@@ -31,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -146,7 +146,7 @@ fun SplitMemberRow(
                         ) {
                             if (selected) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = Icons.Outlined.Check,
                                     contentDescription = null,
                                     tint = onPrimaryColor,
                                     modifier = Modifier.size(16.dp)
@@ -177,7 +177,7 @@ fun SplitMemberRow(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
-                            cursorBrush = SolidColor(primaryColor),
+                            cursorBrush = SolidColor(com.invatech.pockit.ui.theme.PockitColors.brandText),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             decorationBox = { inner ->
                                 Box {

@@ -29,9 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,8 +74,8 @@ fun MyQrCodeSheet(
         QrCodeGenerator.generateQrBitmap(
             content = qrContent,
             sizePx = 512,
-            darkColor = Color(0xFF111111),
-            lightColor = Color.White
+            darkColor = com.invatech.pockit.ui.theme.PockitFixedColors.qrDark,
+            lightColor = com.invatech.pockit.ui.theme.PockitFixedColors.qrLight
         )
     }
 
@@ -99,7 +99,7 @@ fun MyQrCodeSheet(
                 Text(
                     text = "My Pockit Barcode",
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -117,7 +117,7 @@ fun MyQrCodeSheet(
                     .size(270.dp)
                     .clip(RoundedCornerShape(26.dp)),
                 shape = RoundedCornerShape(26.dp),
-                color = Color.White,
+                color = com.invatech.pockit.ui.theme.PockitFixedColors.qrLight,
                 shadowElevation = 6.dp
             ) {
                 Box(
@@ -136,7 +136,7 @@ fun MyQrCodeSheet(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.QrCode2,
+                                imageVector = Icons.Outlined.QrCode2,
                                 contentDescription = null,
                                 tint = InkMuted,
                                 modifier = Modifier.size(48.dp)
@@ -210,7 +210,7 @@ fun MyQrCodeSheet(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
+                            imageVector = Icons.Outlined.ContentCopy,
                             contentDescription = "Copy Code",
                             tint = InkMuted,
                             modifier = Modifier.size(18.dp)
@@ -248,7 +248,7 @@ fun MyQrCodeSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Share,
+                            imageVector = Icons.Outlined.Share,
                             contentDescription = null,
                             tint = Ink,
                             modifier = Modifier.size(16.dp)
@@ -275,7 +275,7 @@ fun MyQrCodeSheet(
                         text = "Done",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = com.invatech.pockit.ui.theme.PockitBackground
+                        color = com.invatech.pockit.ui.theme.PockitColors.onPrimary
                     )
                 }
             }

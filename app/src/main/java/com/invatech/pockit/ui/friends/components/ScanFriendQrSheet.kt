@@ -23,9 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +87,7 @@ fun ScanFriendQrSheet(
                 Text(
                     text = "Connect with Friend",
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -135,7 +135,7 @@ fun ScanFriendQrSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
+                            imageVector = Icons.Outlined.QrCodeScanner,
                             contentDescription = null,
                             tint = Ink,
                             modifier = Modifier.size(24.dp)
@@ -147,17 +147,17 @@ fun ScanFriendQrSheet(
                             text = "Open Camera Scanner",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = com.invatech.pockit.ui.theme.PockitFixedColors.onCamera
                         )
                         Text(
                             text = "Point camera at friend's Pockit QR",
                             fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = com.invatech.pockit.ui.theme.PockitFixedColors.onCamera.copy(alpha = 0.7f)
                         )
                     }
 
                     Icon(
-                        imageVector = Icons.Rounded.CenterFocusStrong,
+                        imageVector = Icons.Outlined.CenterFocusStrong,
                         contentDescription = null,
                         tint = com.invatech.pockit.ui.theme.PockitOrange,
                         modifier = Modifier.size(20.dp)

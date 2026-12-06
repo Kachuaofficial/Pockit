@@ -26,10 +26,9 @@ Uninstalling Pockit or clearing its app data removes entries that have not synce
 
 ## Subscription and ad unlocks
 
-India monthly Pro target: **₹49 per month**. The purchase button uses Google Play's
-returned plan and checkout. An INR monthly plan at any amount other than ₹49 is not
-offered. Only the monthly base plan is offered for new purchases; previous supported
-yearly subscriptions can still be verified/restored.
+India Pro pricing: **₹29 for the first monthly billing period, then the monthly base price**;
+the yearly base plan is **₹299/year**. The purchase screen uses Google Play's returned
+offer and localized checkout price. The monthly introductory offer uses offer ID `intro-29`.
 
 Pro includes receipt scanning, advanced reports/CSV, ad-free everyday browsing and
 automatic sync for offline entries. Google Play bills and renews the monthly plan until
@@ -43,7 +42,8 @@ and Firebase for the same Pockit account. The client does not grant paid access 
 | 30 coins (3 videos from zero) | 24-hour ad-free browsing pass |
 | 40 coins (4 videos from zero) | 7-day receipt scanning pass |
 | 40 coins (4 videos from zero) | 7-day advanced reports and CSV pass |
-| ₹49 monthly Pro | All included premium features and automatic offline-entry sync |
+| Monthly Pro | All included premium features and automatic offline-entry sync |
+| ₹299 yearly Pro | All included premium features and automatic offline-entry sync |
 
 The existing cap is five verified reward videos per UTC day. Passes are separate from
 paid subscriptions. Spending coins on a feature pass does not start a paid subscription.
@@ -83,7 +83,7 @@ The existing Firebase CLI login cannot call the Google Play Publisher API: Googl
 403 insufficient authentication scopes. Browser automation also stopped because it could
 not verify the current browser URL. Consequently, Play/AdMob console changes were not made.
 
-1. Google Play Console, app `com.invatech.pockit`: create/activate subscription `pockit_pro`,
+1. Google Play Console, app `com.invatech.pockit`: activate subscription `subs`,
    auto-renewing base plan `monthly`, period one month, India price **₹49**. Confirm the
    tax-inclusive checkout price and country availability. There is no new yearly offer.
 2. Grant the deployed runtime service account app-scoped subscription read/manage and

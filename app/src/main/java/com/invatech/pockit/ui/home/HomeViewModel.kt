@@ -130,24 +130,28 @@ class HomeViewModel(
     }
 
     fun addIncome(
-        title: String, amountPaise: Long, category: String = "Income"
+        title: String, amountPaise: Long, category: String = "Income",
+        occurredAtMillis: Long = System.currentTimeMillis()
     ) {
         addTransaction(
             title = title,
             amountPaise = amountPaise,
             type = WalletTransactionType.INCOME,
-            category = category
+            category = category,
+            occurredAtMillis = occurredAtMillis
         )
     }
 
     fun addExpense(
-        title: String, amountPaise: Long, category: String = "Other"
+        title: String, amountPaise: Long, category: String = "Other",
+        occurredAtMillis: Long = System.currentTimeMillis()
     ) {
         addTransaction(
             title = title,
             amountPaise = amountPaise,
             type = WalletTransactionType.EXPENSE,
-            category = category
+            category = category,
+            occurredAtMillis = occurredAtMillis
         )
     }
 
@@ -158,7 +162,8 @@ class HomeViewModel(
      * process death.
      */
     private fun addTransaction(
-        title: String, amountPaise: Long, type: WalletTransactionType, category: String
+        title: String, amountPaise: Long, type: WalletTransactionType, category: String,
+        occurredAtMillis: Long
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -166,7 +171,7 @@ class HomeViewModel(
             )
 
             try {
-                val fingerprint = "$title|$amountPaise|$type|$category"
+                val fingerprint = "$title|$amountPaise|$type|$category|$occurredAtMillis"
                 val request = pendingAddRequest?.takeIf { it.first == fingerprint }
                     ?: (fingerprint to java.util.UUID.randomUUID()
                         .toString()).also { pendingAddRequest = it }
@@ -175,7 +180,8 @@ class HomeViewModel(
                     amountPaise = amountPaise,
                     type = type,
                     category = category,
-                    requestId = request.second
+                    requestId = request.second,
+                    occurredAtMillis = occurredAtMillis
                 )
                 pendingAddRequest = null
 
@@ -186,12 +192,13 @@ class HomeViewModel(
                     amountPaise = amountPaise,
                     type = type,
                     category = category,
-                    createdAt = Timestamp.now()
+                    createdAt = Timestamp(java.util.Date(occurredAtMillis))
                 )
 
                 _uiState.value = _uiState.value.copy(
                     balancePaise = newBalance,
-                    transactions = listOf(newTx) + _uiState.value.transactions.filter { it.id != txId },
+                    transactions = (listOf(newTx) + _uiState.value.transactions.filter { it.id != txId })
+                        .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L },
                     isLoading = false
                 )
             } catch (e: Exception) {

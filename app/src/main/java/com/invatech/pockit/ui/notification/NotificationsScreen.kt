@@ -50,16 +50,16 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -127,7 +127,6 @@ import com.invatech.pockit.ui.theme.MintDeep
 import com.invatech.pockit.ui.theme.Peach
 import com.invatech.pockit.ui.theme.PeachContainerDark
 import com.invatech.pockit.ui.theme.PeachDark
-import com.invatech.pockit.ui.theme.PeachDeep
 import com.invatech.pockit.ui.theme.ShimmerDarkBase
 import com.invatech.pockit.ui.theme.ShimmerDarkHighlight
 import com.invatech.pockit.ui.theme.ShimmerLightBase
@@ -212,9 +211,9 @@ fun NotificationsScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.DoneAll,
+                                imageVector = Icons.Outlined.DoneAll,
                                 contentDescription = "Mark all as read",
-                                tint = colors.primary
+                                tint = com.invatech.pockit.ui.theme.PockitColors.brandText
                             )
                         }
                     }
@@ -225,7 +224,7 @@ fun NotificationsScreen(
                     ) {
                         IconButton(onClick = { showClearDialog = true }) {
                             Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
+                                imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = "Clear all notifications",
                                 tint = colors.onSurfaceVariant
                             )
@@ -460,7 +459,7 @@ fun NotificationCardItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    val style = remember(item.type, isDark) { notificationStyleFor(item.type, isDark) }
+    val style = notificationStyleFor(item.type, isDark)
     val unread = !item.isRead
     val isNavigable = style.kind == NotificationKind.SPACE && !item.targetId.isNullOrBlank()
 
@@ -577,7 +576,7 @@ fun NotificationCardItem(
 
             if (isNavigable) {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier
@@ -600,18 +599,19 @@ private data class NotificationTypeStyle(
     val iconTint: Color
 )
 
+@Composable
 private fun notificationStyleFor(type: String, isDark: Boolean): NotificationTypeStyle = when {
     type.contains("space", ignoreCase = true) -> NotificationTypeStyle(
         kind = NotificationKind.SPACE,
         label = "Space",
-        icon = Icons.Rounded.RocketLaunch,
+        icon = Icons.Outlined.RocketLaunch,
         containerColor = if (isDark) LavenderContainerDark else Lavender,
         iconTint = if (isDark) LavenderDark else LavenderDeep
     )
     type.contains("settle", ignoreCase = true) -> NotificationTypeStyle(
         kind = NotificationKind.SETTLE,
         label = "Settled",
-        icon = Icons.Rounded.CheckCircle,
+        icon = Icons.Outlined.CheckCircle,
         containerColor = if (isDark) IncomeGreen.copy(alpha = 0.2f) else IncomeGreenContainer,
         iconTint = IncomeGreen
     )
@@ -620,16 +620,16 @@ private fun notificationStyleFor(type: String, isDark: Boolean): NotificationTyp
             type.contains("expense", ignoreCase = true) -> NotificationTypeStyle(
         kind = NotificationKind.EXPENSE,
         label = "Expense",
-        icon = Icons.Rounded.AccountBalanceWallet,
+        icon = Icons.Outlined.AccountBalanceWallet,
         containerColor = if (isDark) MintContainerDark else Mint,
         iconTint = if (isDark) MintDark else MintDeep
     )
     else -> NotificationTypeStyle(
         kind = NotificationKind.GENERAL,
         label = "Update",
-        icon = Icons.Rounded.NotificationsActive,
+        icon = Icons.Outlined.NotificationsActive,
         containerColor = if (isDark) PeachContainerDark else Peach,
-        iconTint = if (isDark) PeachDark else PeachDeep
+        iconTint = PeachDark
     )
 }
 
@@ -851,22 +851,22 @@ private data class EmptyContent(
 
 private fun emptyContentFor(filter: NotificationFilter): EmptyContent = when (filter) {
     NotificationFilter.ALL -> EmptyContent(
-        icon = Icons.Rounded.NotificationsNone,
+        icon = Icons.Outlined.NotificationsNone,
         title = "All caught up! 🎉",
         message = "When your friends add an expense, settle up, or split a bill in Spaces, you'll see notifications right here."
     )
     NotificationFilter.UNREAD -> EmptyContent(
-        icon = Icons.Rounded.DoneAll,
+        icon = Icons.Outlined.DoneAll,
         title = "You're all read",
         message = "No unread notifications. New activity will show up here the moment it arrives."
     )
     NotificationFilter.EXPENSES -> EmptyContent(
-        icon = Icons.Rounded.AccountBalanceWallet,
+        icon = Icons.Outlined.AccountBalanceWallet,
         title = "No expense updates",
         message = "Udhar, new expenses and settle-ups from your friends will appear here."
     )
     NotificationFilter.SPACES -> EmptyContent(
-        icon = Icons.Rounded.RocketLaunch,
+        icon = Icons.Outlined.RocketLaunch,
         title = "No Space activity",
         message = "Updates from your shared Spaces will land here."
     )
@@ -898,7 +898,7 @@ private fun NotificationsEmptyState(
                 )
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Notifications,
+                    imageVector = Icons.Outlined.Notifications,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -916,7 +916,7 @@ private fun NotificationsErrorState(
 ) {
     val colors = MaterialTheme.colorScheme
     NotificationStateMessage(
-        icon = Icons.Rounded.ErrorOutline,
+        icon = Icons.Outlined.ErrorOutline,
         title = "Couldn't load notifications",
         message = "Something went wrong while loading your notifications. Please try again.",
         containerColor = colors.errorContainer,
@@ -1032,7 +1032,7 @@ private fun ClearAllDialog(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    imageVector = Icons.Outlined.DeleteOutline,
                     contentDescription = null,
                     tint = colors.error
                 )
@@ -1071,7 +1071,7 @@ private fun ClearAllDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) {
                 Text("Cancel", fontWeight = FontWeight.SemiBold)
             }
         },

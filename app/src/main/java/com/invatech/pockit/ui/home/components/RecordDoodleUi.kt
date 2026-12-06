@@ -20,14 +20,16 @@ fun RecordDoodleBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
+        val warmTint = PastelPink
+        val softTint = PastelPeach
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
-                color = PastelPink.copy(alpha = 0.42f),
+                color = warmTint.copy(alpha = 0.42f),
                 radius = size.width * 0.46f,
                 center = Offset(size.width, size.height * 0.02f)
             )
             drawCircle(
-                color = PastelPeach.copy(alpha = 0.34f),
+                color = softTint.copy(alpha = 0.34f),
                 radius = size.width * 0.36f,
                 center = Offset(-size.width * 0.02f, size.height * 0.22f)
             )

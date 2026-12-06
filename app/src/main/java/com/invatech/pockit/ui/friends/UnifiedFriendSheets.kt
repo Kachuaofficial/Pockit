@@ -19,11 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +43,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invatech.pockit.data.local.database.FinanceRecord
 import com.invatech.pockit.domain.Money
+import com.invatech.pockit.ui.theme.PockitColors
 import java.text.DateFormat
 import java.util.Date
 
@@ -63,35 +68,35 @@ internal fun FriendAddOptionsSheet(
     onScanFriend: () -> Unit,
     onShareCode: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFFFFFAFC)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = PockitColors.surface) {
         Column(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Add a friend", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF27172F))
-            Text("Choose how you want to track money together.", color = Color(0xFF756879), fontSize = 14.sp)
+            Text("Add a friend", fontSize = 24.sp, fontWeight = FontWeight.Black, color = PockitColors.text)
+            Text("Choose how you want to track money together.", color = PockitColors.textMuted, fontSize = 14.sp)
             FriendActionRow(
                 title = "Add without connection",
                 subtitle = "Create a private khata using only their name",
-                icon = Icons.Rounded.PersonAdd,
-                tint = Color(0xFFFF4A7E),
-                background = Color(0xFFFFE3EC),
+                icon = Icons.Outlined.PersonAdd,
+                tint = PockitColors.brandText,
+                background = PockitColors.primarySoft,
                 onClick = onAddPersonal
             )
             FriendActionRow(
                 title = "Scan friend's code",
                 subtitle = "Connect both Pockit accounts instantly",
-                icon = Icons.Rounded.QrCodeScanner,
-                tint = Color(0xFF6F3DB2),
-                background = Color(0xFFEFE3FF),
+                icon = Icons.Outlined.QrCodeScanner,
+                tint = PockitColors.brandText,
+                background = PockitColors.elevated,
                 onClick = onScanFriend
             )
             FriendActionRow(
                 title = "Show my code",
                 subtitle = "Let your friend scan and connect with you",
-                icon = Icons.Rounded.QrCode2,
-                tint = Color(0xFF078C62),
-                background = Color(0xFFDDF8ED),
+                icon = Icons.Outlined.QrCode2,
+                tint = PockitColors.success,
+                background = PockitColors.successSoft,
                 onClick = onShareCode
             )
         }
@@ -109,7 +114,7 @@ private fun FriendActionRow(
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color.White,
+        color = PockitColors.surface,
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
@@ -119,16 +124,19 @@ private fun FriendActionRow(
             }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2D2034))
-                Text(subtitle, fontSize = 12.sp, color = Color(0xFF776C7B), maxLines = 2)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PockitColors.text)
+                Text(subtitle, fontSize = 12.sp, color = PockitColors.textMuted, maxLines = 2)
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Full-page detail for a private (unconnected) udhar contact: balance, add-entry action and the
+ * entry history. Shown above the friends list with its own back button and system back handling.
+ */
 @Composable
-internal fun PersonalFriendSheet(
+internal fun PersonalFriendDetailScreen(
     name: String,
     records: List<FinanceRecord>,
     balance: Long,
@@ -138,58 +146,84 @@ internal fun PersonalFriendSheet(
     onDelete: (FinanceRecord) -> Unit
 ) {
     var deleting by remember { mutableStateOf<FinanceRecord?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFFFFFAFC)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = Color(0xFFEEDFFF), modifier = Modifier.size(54.dp)) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(name.firstOrNull()?.uppercase() ?: "?", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF66389A))
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    val palette = com.invatech.pockit.ui.theme.PockitColors
+    val sorted = remember(records) { records.sortedByDescending { it.occurredAt } }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.background)
+            .statusBarsPadding()
+    ) {
+        com.invatech.pockit.ui.common.design.PockitAppBar(title = name, subtitle = "Private khata", onBack = onDismiss)
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Surface(
+                    shape = com.invatech.pockit.ui.theme.PockitRadius.heroShape,
+                    color = if (balance >= 0) palette.successSoft else palette.dangerSoft,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            when {
+                                balance > 0 -> "$name owes you"
+                                balance < 0 -> "You owe $name"
+                                else -> "All settled"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textMuted
+                        )
+                        Text(
+                            Money.format(kotlin.math.abs(balance)),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (balance >= 0) palette.success else palette.danger
+                        )
+                        Text("Only you can see this record.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name, fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF27172F))
-                    Text("Private khata · no connection required", fontSize = 12.sp, color = Color(0xFF776C7B))
-                }
             }
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = if (balance >= 0) Color(0xFFE3F9EF) else Color(0xFFFFE4EC),
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(if (balance >= 0) "You'll Get" else "You'll Give", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(Money.format(kotlin.math.abs(balance)), fontSize = 28.sp, fontWeight = FontWeight.Black, color = if (balance >= 0) Color(0xFF08A66F) else Color(0xFFFF3F78))
-                }
+            item {
+                Button(
+                    onClick = onAddEntry,
+                    enabled = !busy,
+                    shape = com.invatech.pockit.ui.theme.PockitRadius.pillShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) { Text("Add entry or repayment", fontWeight = FontWeight.Bold) }
             }
-            Button(
-                onClick = onAddEntry,
-                enabled = !busy,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF3F78)),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp).height(52.dp)
-            ) { Text("Add entry or repayment", fontWeight = FontWeight.Bold) }
-            Text("Activity", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2D2034))
-            if (records.isEmpty()) {
-                Text("No entries yet.", color = Color(0xFF776C7B), modifier = Modifier.padding(vertical = 22.dp))
-            } else {
-                LazyColumn(Modifier.fillMaxWidth().height(280.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    items(records.sortedByDescending { it.occurredAt }, key = { it.id }) { row ->
-                        Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 1.dp) {
-                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(directionLabel(row.direction), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6E3DA5))
-                                    Text(Money.format(row.amountPaise), fontSize = 18.sp, fontWeight = FontWeight.Black)
-                                    if (row.note.isNotBlank()) Text(row.note, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.occurredAt)), fontSize = 10.sp, color = Color(0xFF817585))
-                                }
-                                Icon(Icons.Rounded.DeleteOutline, "Delete entry", tint = Color(0xFFC84E70), modifier = Modifier.size(23.dp).clickable { deleting = row })
-                            }
+            item { com.invatech.pockit.ui.common.design.SectionHeader("History") }
+            if (sorted.isEmpty()) item {
+                com.invatech.pockit.ui.common.design.EmptyState(
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    mascot = com.invatech.pockit.ui.common.mascot.MomoMood.NEUTRAL,
+                    title = "No entries yet",
+                    message = "Record who paid and keep track of what each person owes."
+                )
+            } else items(sorted, key = { it.id }) { row ->
+                Surface(
+                    shape = com.invatech.pockit.ui.theme.PockitRadius.cardShape,
+                    color = palette.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.animateItem()
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(directionLabel(row.direction), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = palette.brandText)
+                            Text(Money.format(row.amountPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.occurredAt)), style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+                        }
+                        androidx.compose.material3.IconButton(onClick = { deleting = row }) {
+                            Icon(Icons.Outlined.DeleteOutline, "Delete entry", tint = palette.danger)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
     deleting?.let { row ->
@@ -197,8 +231,8 @@ internal fun PersonalFriendSheet(
             onDismissRequest = { deleting = null },
             title = { Text("Delete entry?") },
             text = { Text("This entry will be removed and the balance recalculated.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { onDelete(row); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
+            confirmButton = { TextButton(enabled = !busy, onClick = { onDelete(row); deleting = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleting = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } }
         )
     }
 }
@@ -221,7 +255,7 @@ internal fun RecordUdharDialog(
         title = { Text(if (initialName.isBlank()) "Add without connection" else "Record with $initialName", fontWeight = FontWeight.Black) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, enabled = initialName.isBlank(), singleLine = true, label = { Text("Friend's name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, enabled = initialName.isBlank(), singleLine = true, label = { Text("Friend's name") }, modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 OutlinedTextField(
                     amount,
                     { amount = it.filter { char -> char.isDigit() || char == '.' } },
@@ -229,32 +263,43 @@ internal fun RecordUdharDialog(
                     label = { Text("Amount") },
                     prefix = { Text("₹") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors()
                 )
+                Text("What happened?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(direction == "LENT", { direction = "LENT" }, label = { Text("I lent") })
-                    FilterChip(direction == "BORROWED", { direction = "BORROWED" }, label = { Text("I borrowed") })
+                    FilterChip(direction == "LENT", { direction = "LENT" }, label = { Text("They owe me") })
+                    FilterChip(direction == "BORROWED", { direction = "BORROWED" }, label = { Text("I owe them") })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(direction == "RECEIVED", { direction = "RECEIVED" }, label = { Text("Received back") })
-                    FilterChip(direction == "REPAID", { direction = "REPAID" }, label = { Text("I repaid") })
+                    FilterChip(direction == "RECEIVED", { direction = "RECEIVED" }, label = { Text("They paid back") })
+                    FilterChip(direction == "REPAID", { direction = "REPAID" }, label = { Text("I paid back") })
                 }
-                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
+                Text(
+                    when (direction) {
+                        "LENT" -> "You paid or gave money. They'll owe you."
+                        "BORROWED" -> "They paid or gave money. You'll owe them."
+                        "RECEIVED" -> "They returned money they owed you."
+                        else -> "You returned money you owed them."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 if (!error.isNullOrBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && name.isNotBlank() && parsedAmount != null, onClick = { onSave(name, parsedAmount!!, direction, note) }) {
+            TextButton(enabled = !busy && name.isNotBlank() && parsedAmount != null, onClick = { onSave(name, parsedAmount!!, direction, note) }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) {
                 Text(if (busy) "Saving…" else "Save")
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } }
     )
 }
 
 private fun directionLabel(direction: String): String = when (direction) {
-    "LENT" -> "You lent"
-    "BORROWED" -> "You borrowed"
-    "RECEIVED" -> "Repayment received"
-    else -> "You repaid"
+    "LENT" -> "You gave money"
+    "BORROWED" -> "You received money"
+    "RECEIVED" -> "They paid you back"
+    else -> "You paid them back"
 }

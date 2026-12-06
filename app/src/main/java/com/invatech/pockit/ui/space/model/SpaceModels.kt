@@ -7,11 +7,6 @@ package com.invatech.pockit.ui.space.model
 
 import androidx.compose.ui.graphics.Color
 import com.google.firebase.auth.FirebaseAuth
-import com.invatech.pockit.ui.theme.Lavender
-import com.invatech.pockit.ui.theme.Mint
-import com.invatech.pockit.ui.theme.OwedColor
-import com.invatech.pockit.ui.theme.Peach
-import com.invatech.pockit.ui.theme.Rose
 
 /**
  * Returns the currently signed-in user's Firebase UID, or fallback for demo/offline.
@@ -19,9 +14,12 @@ import com.invatech.pockit.ui.theme.Rose
 val CurrentUserId: String
     get() = FirebaseAuth.getInstance().currentUser?.uid ?: "me"
 
-val SpaceAccents: List<Color> = listOf(Mint, Lavender, Peach, Rose)
+/** Space accent tints, resolved from the active palette. */
+val SpaceAccents: List<Color>
+    @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = com.invatech.pockit.ui.theme.LocalPockitPalette.current.let { listOf(it.tintFresh, it.primarySoft, it.tintWarm, it.tintCool) }
 val SpaceEmojis = listOf("🏠", "✈️", "🍕", "🎉", "🏖️", "🛒", "🎬", "💼")
-val OwedColor: Color = com.invatech.pockit.ui.theme.OwedColor
+val OwedColor: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = com.invatech.pockit.ui.theme.OwedColor
 
 data class Member(
     val id: String,
@@ -61,7 +59,9 @@ data class Space(
     val createdBy: String = "",
     val type: SpaceType = SpaceType.BILL_SPLIT
 ) {
-    val accent: Color get() = SpaceAccents[themeIndex.mod(SpaceAccents.size)]
+    val accent: Color
+        @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable
+        get() = SpaceAccents.let { it[themeIndex.mod(it.size)] }
     val totalSpent: Double get() = expenses.filter { !it.isSettlement && it.isConfirmed }.sumOf { it.amount }
     val isHousehold: Boolean get() = type == SpaceType.HOUSEHOLD
     val isCreator: Boolean

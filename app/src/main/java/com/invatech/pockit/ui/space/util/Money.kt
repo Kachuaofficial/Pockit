@@ -2,17 +2,10 @@ package com.invatech.pockit.ui.space.util
 
 /*
  * Rupee-valued display adapter for legacy shared-space models.
- * Uses the central Money helper to apply a consistent INR format at the presentation boundary.
+ * Delegates to the single app formatter in domain/Money so every screen shows the same INR style.
  */
 
-import java.text.NumberFormat
-import java.util.Locale
+import com.invatech.pockit.domain.Money
 
-/** 12345.5 -> "₹12,345.5" (Indian digit grouping, up to 2 decimals). */
-fun formatMoney(amount: Double): String {
-    val format = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN")).apply {
-        minimumFractionDigits = 0
-        maximumFractionDigits = 2
-    }
-    return "₹" + format.format(amount)
-}
+/** 12345.5 -> "₹12,345.50", 12345.0 -> "₹12,345" (Indian digit grouping). */
+fun formatMoney(amount: Double): String = Money.formatRupees(amount)

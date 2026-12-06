@@ -203,7 +203,7 @@ class BudgetRepository(
 
     /**
      * Verifies if an incoming transaction pushes the category budget past its warning or limit,
-     * and shows a mindful, cute Mascot notification if so.
+     * and shows a budget notification if so.
      */
     suspend fun checkBudgetAlert(context: Context, category: String, newExpensePaise: Long) {
         val prefs = context.getSharedPreferences("budget_alerts_${owner.orEmpty()}", 0)

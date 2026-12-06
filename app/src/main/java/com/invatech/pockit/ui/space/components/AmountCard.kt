@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.invatech.pockit.ui.theme.Ink
+import com.invatech.pockit.ui.theme.PockitColors
 
 @Composable
 fun AmountCard(
@@ -32,8 +33,8 @@ fun AmountCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .30f)),
+        color = PockitColors.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, PockitColors.border),
         shape = RoundedCornerShape(30.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -41,21 +42,21 @@ fun AmountCard(
             Text(
                 text = "Amount",
                 style = MaterialTheme.typography.labelMedium,
-                color = Ink.copy(alpha = 0.6f)
+                color = PockitColors.textMuted
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "₹",
                     style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = PockitColors.brandText
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 BasicTextField(
                     value = amountText,
                     onValueChange = onAmountChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.displayLarge.copy(color = Ink),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    textStyle = MaterialTheme.typography.displayLarge.copy(color = PockitColors.text),
+                    cursorBrush = SolidColor(PockitColors.brandText),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
@@ -64,7 +65,7 @@ fun AmountCard(
                                 Text(
                                     text = "0",
                                     style = MaterialTheme.typography.displayLarge,
-                                    color = Ink.copy(alpha = 0.25f)
+                                    color = PockitColors.textSubtle
                                 )
                             }
                             inner()

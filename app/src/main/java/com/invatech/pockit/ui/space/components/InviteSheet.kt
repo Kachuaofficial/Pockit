@@ -26,9 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -121,7 +121,7 @@ fun InviteSheet(
                     Text(
                         text = space.inviteCode,
                         style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = 6.sp,
                         color = Ink
                     )
@@ -131,7 +131,7 @@ fun InviteSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 InviteActionButton(
                     label = if (copied) "Copied!" else "Copy code",
-                    icon = Icons.Rounded.ContentCopy,
+                    icon = Icons.Outlined.ContentCopy,
                     container = MaterialTheme.colorScheme.surface,
                     content = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -142,7 +142,7 @@ fun InviteSheet(
                 )
                 InviteActionButton(
                     label = "Share",
-                    icon = Icons.Rounded.Share,
+                    icon = Icons.Outlined.Share,
                     container = MaterialTheme.colorScheme.primary,
                     content = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.weight(1f),

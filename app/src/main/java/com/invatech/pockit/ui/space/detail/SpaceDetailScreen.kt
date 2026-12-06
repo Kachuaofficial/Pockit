@@ -25,12 +25,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.PersonRemove
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +39,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
@@ -57,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.invatech.pockit.ui.common.motion.pockitSharedBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +96,7 @@ import com.invatech.pockit.ui.theme.InkMuted
 import com.invatech.pockit.ui.theme.Mint
 import com.invatech.pockit.ui.theme.MintDeep
 import com.invatech.pockit.ui.theme.Peach
+import com.invatech.pockit.ui.theme.PockitColors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,11 +105,30 @@ fun SpaceDetailScreen(
     spaceId: String,
     viewModel: SpaceViewModel,
     onBack: () -> Unit,
-    onAddExpense: () -> Unit
+    onAddExpense: () -> Unit,
+    onOpenMember: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val spaces by viewModel.spaces.collectAsState()
-    val space = spaces.firstOrNull { it.id == spaceId } ?: return
+    val space = spaces.firstOrNull { it.id == spaceId }
+    if (space == null) {
+        val loading by viewModel.isLoading.collectAsState()
+        Column(Modifier.fillMaxSize()) {
+            com.invatech.pockit.ui.common.design.PockitAppBar(title = "Group", onBack = onBack)
+            Box(Modifier.padding(20.dp)) {
+                if (loading) com.invatech.pockit.ui.common.design.LoadingState(label = "Loading group")
+                else com.invatech.pockit.ui.common.design.EmptyState(
+                    icon = Icons.Outlined.Groups,
+                    mascot = com.invatech.pockit.ui.common.mascot.MomoMood.WORRIED,
+                    title = "Group not available",
+                    message = "It may have been deleted, or you're no longer a member.",
+                    actionLabel = "Go back",
+                    onAction = onBack
+                )
+            }
+        }
+        return
+    }
 
     var showInvite by remember { mutableStateOf(false) }
     var showOptionsMenu by remember { mutableStateOf(false) }
@@ -145,13 +168,13 @@ fun SpaceDetailScreen(
                 onBack = onBack,
                 actions = {
                     CircleIconButton(
-                        icon = Icons.Rounded.PersonAdd,
+                        icon = Icons.Outlined.PersonAdd,
                         contentDescription = "Invite",
                         onClick = { showInvite = true }
                     )
                     Box {
                         CircleIconButton(
-                            icon = Icons.Rounded.MoreVert,
+                            icon = Icons.Outlined.MoreVert,
                             contentDescription = "Options",
                             onClick = { showOptionsMenu = true }
                         )
@@ -171,7 +194,7 @@ fun SpaceDetailScreen(
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Rounded.Edit,
+                                        imageVector = Icons.Outlined.Edit,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(18.dp)
@@ -196,7 +219,7 @@ fun SpaceDetailScreen(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            imageVector = Icons.Outlined.DeleteOutline,
                                             contentDescription = null,
                                             tint = ErrorRed,
                                             modifier = Modifier.size(18.dp)
@@ -223,6 +246,7 @@ fun SpaceDetailScreen(
                 }
                 item {
                     SpaceHeaderCard(
+                        modifier = Modifier.pockitSharedBounds(com.invatech.pockit.ui.common.motion.SharedKeys.spaceCard(space.id)),
                         space = space,
                         onInvite = { showInvite = true },
                         onRename = {
@@ -243,7 +267,7 @@ fun SpaceDetailScreen(
                 if (pendingForMe.isNotEmpty()) {
                     item {
                         Surface(
-                            color = Mint.copy(alpha = 0.22f),
+                            color = PockitColors.primarySoft,
                             shape = RoundedCornerShape(26.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -301,7 +325,7 @@ fun SpaceDetailScreen(
                                                 Text(
                                                     text = formatMoney(pendingTx.amount),
                                                     style = MaterialTheme.typography.titleLarge,
-                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontWeight = FontWeight.Bold,
                                                     color = OwedColor
                                                 )
                                             }
@@ -317,8 +341,8 @@ fun SpaceDetailScreen(
                                                         }
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Mint,
-                                                        contentColor = Ink
+                                                        containerColor = PockitColors.primary,
+                                                        contentColor = PockitColors.onPrimary
                                                     ),
                                                     shape = RoundedCornerShape(16.dp),
                                                     modifier = Modifier.weight(1f)
@@ -336,7 +360,7 @@ fun SpaceDetailScreen(
                                                             Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier.weight(1f), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                                                 ) {
                                                     Text(
                                                         text = "Not Received",
@@ -358,7 +382,7 @@ fun SpaceDetailScreen(
                 if (pendingByMe.isNotEmpty()) {
                     item {
                         Surface(
-                            color = Peach.copy(alpha = 0.35f),
+                            color = PockitColors.warningSoft,
                             shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -419,7 +443,9 @@ fun SpaceDetailScreen(
                         isHousehold = space.isHousehold,
                         onRemoveMember = { member ->
                             memberToRemove = member
-                        }
+                        },
+                        onMemberClick = { member -> onOpenMember(member.id) },
+                        sharedKeyPrefix = space.id
                     )
                 }
 
@@ -455,6 +481,13 @@ fun SpaceDetailScreen(
                                     members = membersById
                                 )
                             }
+                            if (index < space.expenses.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
+                                )
+                            }
                             if (com.invatech.pockit.ui.common.ads.NativePlacementPolicy.afterRow(index, space.expenses.size)) {
                                 PockitNativeAdCard(placementKey = "SpaceDetailScreen.native.$index", modifier = Modifier.padding(vertical = 4.dp))
                             }
@@ -474,7 +507,7 @@ fun SpaceDetailScreen(
                 snackbarData = data,
                 containerColor = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                actionColor = MintDeep,
+                actionColor = PockitColors.brandText,
                 shape = RoundedCornerShape(18.dp)
             )
         }
@@ -517,7 +550,7 @@ fun SpaceDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Edit,
+                        imageVector = Icons.Outlined.Edit,
                         contentDescription = null,
                         tint = Ink,
                         modifier = Modifier.size(26.dp)
@@ -551,7 +584,7 @@ fun SpaceDetailScreen(
 
                 TextButton(
                     onClick = { showRenameSheet = false },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                 ) {
                     Text(
                         text = "Cancel",
@@ -576,7 +609,7 @@ fun SpaceDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
+                        imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = null,
                         tint = ErrorRed,
                         modifier = Modifier.size(28.dp)
@@ -627,7 +660,7 @@ fun SpaceDetailScreen(
                             Text(
                                 text = formatMoney(targetExpense.amount),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = ErrorRed
                             )
                         }
@@ -666,7 +699,7 @@ fun SpaceDetailScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { expenseToDelete = null }
+                    onClick = { expenseToDelete = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                 ) {
                     Text(
                         text = "Cancel",
@@ -703,7 +736,7 @@ fun SpaceDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PersonRemove,
+                        imageVector = Icons.Outlined.PersonRemove,
                         contentDescription = null,
                         tint = ErrorRed,
                         modifier = Modifier.size(30.dp)
@@ -757,7 +790,7 @@ fun SpaceDetailScreen(
 
                 TextButton(
                     onClick = { memberToRemove = null },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                 ) {
                     Text(
                         text = "Cancel",
@@ -792,7 +825,7 @@ fun SpaceDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteForever,
+                        imageVector = Icons.Outlined.DeleteForever,
                         contentDescription = null,
                         tint = ErrorRed,
                         modifier = Modifier.size(32.dp)
@@ -845,7 +878,7 @@ fun SpaceDetailScreen(
 
                 TextButton(
                     onClick = { showDeleteDialog = false },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                 ) {
                     Text(
                         text = "Cancel",

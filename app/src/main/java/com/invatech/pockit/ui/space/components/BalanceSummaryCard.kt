@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +21,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +43,8 @@ import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.InkMuted
 import com.invatech.pockit.ui.theme.Mint
 import com.invatech.pockit.ui.theme.Rose
+import com.invatech.pockit.ui.theme.PockitColors
+import com.invatech.pockit.ui.common.motion.MotionSettings
 import kotlin.math.abs
 
 /**
@@ -53,29 +57,13 @@ fun BalanceSummaryCard(
 ) {
     val isOwed = myBalance > 0.5
     val owes = myBalance < -0.5
+    val motion by MotionSettings.enabled.collectAsState()
 
     // Fluid rolling number animation
     val animatedBalance by animateFloatAsState(
         targetValue = abs(myBalance).toFloat(),
-        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        animationSpec = if (motion) tween(durationMillis = 500, easing = FastOutSlowInEasing) else snap(),
         label = "animated_balance_counter"
-    )
-
-    // Dynamic accent color morphing
-    val accent by animateColorAsState(
-        targetValue = when {
-            isOwed -> com.invatech.pockit.ui.theme.PockitGreen
-            owes -> com.invatech.pockit.ui.theme.ExpenseRed
-            else -> Color.White
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "balance_accent_color"
-    )
-
-    val iconScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "icon_bounce"
     )
 
     val caption = when {
@@ -85,7 +73,7 @@ fun BalanceSummaryCard(
     }
 
     Surface(
-        color = com.invatech.pockit.ui.theme.PockitSurface,
+        color = PockitColors.hero,
         shape = RoundedCornerShape(30.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -97,36 +85,35 @@ fun BalanceSummaryCard(
                 Text(
                     text = "Your balance",
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkMuted
+                    color = PockitColors.onHeroMuted
                 )
                 Text(
                     text = formatMoney(animatedBalance.toDouble()),
                     style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent
+                    fontWeight = FontWeight.Bold,
+                    color = PockitColors.onHero
                 )
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkMuted
+                    color = PockitColors.onHeroMuted
                 )
             }
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .scale(iconScale)
                     .clip(CircleShape)
-                    .background(accent),
+                    .background(PockitColors.primary),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = when {
-                        isOwed -> Icons.Rounded.ArrowDownward
-                        owes -> Icons.Rounded.ArrowUpward
-                        else -> Icons.Rounded.Check
+                        isOwed -> Icons.Outlined.ArrowDownward
+                        owes -> Icons.Outlined.ArrowUpward
+                        else -> Icons.Outlined.Check
                     },
                     contentDescription = null,
-                    tint = com.invatech.pockit.ui.theme.PockitBackground
+                    tint = PockitColors.onPrimary
                 )
             }
         }

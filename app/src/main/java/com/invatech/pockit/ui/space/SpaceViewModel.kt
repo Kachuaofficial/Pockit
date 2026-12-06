@@ -130,6 +130,8 @@ class SpaceViewModel(
 
     fun settle(spaceId: String, settlement: Settlement) {
         viewModelScope.launch {
+            // Optimistic, like the wallet form: Firestore's await can wait for sync while offline.
+            com.invatech.pockit.ui.common.mascot.SaveCelebrations.play(com.invatech.pockit.ui.common.mascot.SaveCelebrationKind.SETTLED, 0, label = "Settle-up sent")
             repository.settle(spaceId, settlement)
         }
     }

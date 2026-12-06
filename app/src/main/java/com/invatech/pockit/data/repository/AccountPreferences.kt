@@ -36,6 +36,8 @@ object AccountPreferences {
             if (data == null) {
                 ref.set(mapOf(
                     "animations" to context.getSharedPreferences("pockit_accessibility", 0).getBoolean("animations", true),
+                    "theme" to com.invatech.pockit.ui.theme.ThemeSettings.stored(context),
+                    "storeTheme" to com.invatech.pockit.ui.theme.ThemeSettings.storedTheme(context),
                     "reminders" to PockitEngagementNotificationManager.isSmartRemindersEnabled(context),
                     "frequency" to PockitEngagementNotificationManager.frequency(context),
                     "upiReview" to UpiNotificationManager.isAutoTrackingEnabled(context),
@@ -46,6 +48,8 @@ object AccountPreferences {
             applying = true
             try {
                 (data["animations"] as? Boolean)?.let { MotionSettings.setEnabled(context, it) }
+                (data["theme"] as? String)?.let { com.invatech.pockit.ui.theme.ThemeSettings.setMode(context, com.invatech.pockit.ui.theme.ThemeSettings.parse(it)) }
+                (data["storeTheme"] as? String)?.let { com.invatech.pockit.ui.theme.ThemeSettings.setStoreTheme(context, it) }
                 (data["reminders"] as? Boolean)?.let { PockitEngagementNotificationManager.setSmartRemindersEnabled(context, it) }
                 (data["frequency"] as? Number)?.let { PockitEngagementNotificationManager.setFrequency(context, it.toInt()) }
                 (data["upiReview"] as? Boolean)?.let { UpiNotificationManager.setAutoTrackingEnabled(context, it) }

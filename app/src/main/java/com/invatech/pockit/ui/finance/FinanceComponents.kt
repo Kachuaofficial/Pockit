@@ -11,7 +11,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -22,29 +22,27 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.invatech.pockit.ui.theme.ChristmasCardDecor
-import com.invatech.pockit.ui.theme.LocalFestivalTheme
+import com.invatech.pockit.ui.theme.PockitColors
 
 @Composable
 fun PageHeading(title: String, subtitle: String = "", onBack: (() -> Unit)? = null) {
-    val festival = LocalFestivalTheme.current
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        if (onBack != null) IconButton(onClick = onBack) {
+        if (onBack != null) IconButton(
+            onClick = onBack,
+            modifier = Modifier.padding(end = 8.dp),
+            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(containerColor = PockitColors.surface)
+        ) {
             Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack,
-                "Back"
+                Icons.AutoMirrored.Outlined.ArrowBack,
+                "Back",
+                tint = PockitColors.text
             )
         }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.headlineMedium)
-                if (festival.isChristmas) {
-                    Text("  ❄", color = festival.palette.secondary, style = MaterialTheme.typography.titleLarge)
-                }
-            }
+            Text(title, style = MaterialTheme.typography.headlineMedium)
             if (subtitle.isNotBlank()) Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -57,7 +55,7 @@ fun PageHeading(title: String, subtitle: String = "", onBack: (() -> Unit)? = nu
 @Composable
 fun FinanceCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surface,
+    color: Color = PockitColors.surface,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val motion by com.invatech.pockit.ui.common.motion.MotionSettings.enabled.collectAsState()
@@ -79,17 +77,15 @@ fun FinanceCard(
                 scaleX = .98f + .02f * reveal.value
                 scaleY = .98f + .02f * reveal.value
             },
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = color, contentColor = MaterialTheme.colorScheme.onSurface)
+        shape = com.invatech.pockit.ui.theme.PockitRadius.cardShape,
+        colors = CardDefaults.cardColors(containerColor = color, contentColor = PockitColors.text)
       ) {
         Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = if (LocalFestivalTheme.current.isChristmas) 29.dp else 20.dp, bottom = 20.dp),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
       }
-      ChristmasCardDecor()
     }
 }
 
@@ -101,7 +97,7 @@ fun AmountField(value: String, onChange: (String) -> Unit, label: String = "Amou
         label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors()
     )
 }
 
@@ -110,7 +106,7 @@ fun ErrorNotice(message: String?) {
     val visible = com.invatech.pockit.ui.common.visibleError(message, com.invatech.pockit.ui.common.rememberOnline())
     if (visible != null) Text(
         visible,
-        color = MaterialTheme.colorScheme.error,
+        color = PockitColors.danger,
         style = MaterialTheme.typography.bodyMedium
     )
 }

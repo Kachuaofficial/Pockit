@@ -5,6 +5,7 @@ package com.invatech.pockit.ui.space.components
  */
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.foundation.layout.defaultMinSize
+import com.invatech.pockit.ui.common.motion.pockitSharedElement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +38,7 @@ import com.invatech.pockit.ui.theme.ErrorRed
 import com.invatech.pockit.ui.theme.ErrorSoft
 import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.Mint
+import com.invatech.pockit.ui.theme.PockitColors
 
 @Composable
 fun MembersCard(
@@ -43,11 +48,14 @@ fun MembersCard(
     creatorId: String = "",
     isHousehold: Boolean = false,
     onRemoveMember: (Member) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMemberClick: ((Member) -> Unit)? = null,
+    sharedKeyPrefix: String? = null
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, PockitColors.border),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -76,10 +84,26 @@ fun MembersCard(
                 val isThisMemberCreator = member.id == creatorId || (creatorId.isEmpty() && member == members.firstOrNull())
 
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(
+                            if (onMemberClick != null) Modifier.clickable(
+                                onClickLabel = "Open ${member.displayName}'s details"
+                            ) { onMemberClick(member) } else Modifier
+                        )
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    MemberAvatar(member = member, size = 42.dp)
+                    MemberAvatar(
+                        member = member,
+                        size = 42.dp,
+                        modifier = if (sharedKeyPrefix != null) Modifier.pockitSharedElement(
+                            com.invatech.pockit.ui.common.motion.SharedKeys.memberAvatar(sharedKeyPrefix, member.id)
+                        ) else Modifier
+                    )
 
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
@@ -95,14 +119,14 @@ fun MembersCard(
 
                             if (isThisMemberCreator) {
                                 Surface(
-                                    color = Mint,
+                                    color = PockitColors.primarySoft,
                                     shape = CircleShape
                                 ) {
                                     Text(
                                         text = "Creator",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Ink,
+                                        color = PockitColors.onPrimarySoft,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -128,13 +152,18 @@ fun MembersCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = Icons.Outlined.Close,
                                 contentDescription = "Remove ${member.displayName}",
                                 tint = ErrorRed,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     }
+                    if (onMemberClick != null) Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

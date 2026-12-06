@@ -23,8 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -167,7 +167,7 @@ fun SwipeToDeleteContainer(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (willDismiss) Icons.Rounded.Delete else Icons.Rounded.DeleteOutline,
+                                imageVector = if (willDismiss) Icons.Outlined.Delete else Icons.Outlined.DeleteOutline,
                                 contentDescription = "Delete",
                                 tint = ErrorRed,
                                 modifier = Modifier.size(20.dp)

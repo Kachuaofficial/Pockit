@@ -51,6 +51,7 @@ import com.invatech.pockit.ui.space.util.formatMoney
 import com.invatech.pockit.ui.theme.ErrorRed
 import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.Mint
+import com.invatech.pockit.ui.theme.PockitColors
 import kotlin.math.abs
 
 private val MoneyInput = Regex("""\d{0,7}(\.\d{0,2})?""")
@@ -169,12 +170,12 @@ fun AddExpenseScreen(
                         )
                     }
                     Surface(
-                        color = Mint,
+                        color = PockitColors.primarySoft,
                         shape = CircleShape
                     ) {
                         Text(
                             text = "Payer",
-                            color = Ink,
+                            color = PockitColors.onPrimarySoft,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -185,7 +186,7 @@ fun AddExpenseScreen(
 
             if (space.isHousehold) {
                 Surface(
-                    color = Mint.copy(alpha = 0.25f),
+                    color = PockitColors.elevated,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {

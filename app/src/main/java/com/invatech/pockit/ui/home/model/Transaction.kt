@@ -6,48 +6,51 @@ package com.invatech.pockit.ui.home.model
  */
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Cake
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.SportsSoccer
-import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Spa
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import com.invatech.pockit.ui.theme.LocalPockitPalette
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.invatech.pockit.ui.theme.PastelApricot
-import com.invatech.pockit.ui.theme.PastelCyan
-import com.invatech.pockit.ui.theme.PastelLilac
-import com.invatech.pockit.ui.theme.PastelMint
-import com.invatech.pockit.ui.theme.PastelPeach
-import com.invatech.pockit.ui.theme.PastelPink
-import com.invatech.pockit.ui.theme.PastelSky
-import com.invatech.pockit.ui.theme.PastelYellow
 
 enum class Category(
     val label: String,
     val icon: ImageVector,
-    val tint: Color
+    private val tone: Tone
 ) {
-    Food("Food", Icons.Rounded.Restaurant, PastelPeach),
-    Groceries("Groceries", Icons.Rounded.ShoppingBag, PastelMint),
-    Health("Health", Icons.Rounded.Spa, PastelMint),
-    Income("Income", Icons.Rounded.AccountBalanceWallet, PastelMint),
-    Greens("Greens", Icons.Rounded.Spa, PastelMint),
-    Dessert("Dessert", Icons.Rounded.Cake, PastelPink),
-    Car("Car", Icons.Rounded.DirectionsCar, PastelSky),
-    Game("Game", Icons.Rounded.SportsEsports, PastelApricot),
-    Cosmetic("Cosmetic", Icons.Rounded.Face, PastelLilac),
-    Sport("Sport", Icons.Rounded.SportsSoccer, PastelCyan),
-    Shopping("Shopping", Icons.Rounded.ShoppingBag, PastelLilac),
-    Travel("Travel", Icons.Rounded.DirectionsCar, PastelSky),
-    Entertainment("Entertainment", Icons.Rounded.Movie, PastelApricot),
-    Salary("Salary", Icons.Rounded.AccountBalanceWallet, PastelMint),
-    Bills("Bills", Icons.Rounded.ReceiptLong, PastelYellow),
-    Other("Other", Icons.Rounded.Category, PastelPeach)
+    Food("Food", Icons.Outlined.Restaurant, Tone.Warm),
+    Groceries("Groceries", Icons.Outlined.ShoppingBag, Tone.Fresh),
+    Health("Health", Icons.Outlined.Spa, Tone.Fresh),
+    Income("Income", Icons.Outlined.AccountBalanceWallet, Tone.Fresh),
+    Greens("Greens", Icons.Outlined.Spa, Tone.Fresh),
+    Dessert("Dessert", Icons.Outlined.Cake, Tone.Warm),
+    Car("Car", Icons.Outlined.DirectionsCar, Tone.Cool),
+    Game("Game", Icons.Outlined.SportsEsports, Tone.Brand),
+    Cosmetic("Cosmetic", Icons.Outlined.Face, Tone.Brand),
+    Sport("Sport", Icons.Outlined.SportsSoccer, Tone.Fresh),
+    Shopping("Shopping", Icons.Outlined.ShoppingBag, Tone.Brand),
+    Travel("Travel", Icons.Outlined.DirectionsCar, Tone.Cool),
+    Entertainment("Entertainment", Icons.Outlined.Movie, Tone.Brand),
+    Salary("Salary", Icons.Outlined.AccountBalanceWallet, Tone.Fresh),
+    Bills("Bills", Icons.Outlined.ReceiptLong, Tone.Brand),
+    Other("Other", Icons.Outlined.Category, Tone.Warm);
+
+    /** Semantic tile tint; resolved from the active palette so it follows light/dark. */
+    enum class Tone { Warm, Fresh, Cool, Brand }
+
+    val tint: Color
+        @Composable @ReadOnlyComposable get() = LocalPockitPalette.current.let {
+            when (tone) { Tone.Warm -> it.tintWarm; Tone.Fresh -> it.tintFresh; Tone.Cool -> it.tintCool; Tone.Brand -> it.primarySoft }
+        }
 }

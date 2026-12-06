@@ -53,7 +53,7 @@ fun AvatarStack(
     modifier: Modifier = Modifier,
     max: Int = 4,
     size: Dp = 34.dp,
-    borderColor: Color = Color.White
+    borderColor: Color = com.invatech.pockit.ui.theme.PockitColors.surface
 ) {
     Row(
         modifier = modifier,

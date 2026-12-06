@@ -177,6 +177,10 @@ class NotificationViewModel(
 
     /** Kept for any other screen that shows a badge from this ViewModel. */
     val unreadCount: StateFlow<Int> = repository.observeUnreadCount()
+        .catch { error ->
+            Log.w(TAG, "Unread count unavailable", error)
+            emit(0)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
 
     @OptIn(ExperimentalCoroutinesApi::class)

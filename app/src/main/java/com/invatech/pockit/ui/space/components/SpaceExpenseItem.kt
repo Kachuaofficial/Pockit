@@ -4,8 +4,10 @@ package com.invatech.pockit.ui.space.components
  * Shared-bill/settlement row with payer, share and pending-state presentation.
  */
 
+import com.invatech.pockit.ui.theme.PockitColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,7 +50,7 @@ import com.invatech.pockit.ui.theme.CocoaMuted
 import com.invatech.pockit.ui.theme.ErrorRed
 
 /**
- * Colorful kawaii pastel card for space expenses, consistent with Home TransactionItem cards.
+ * Shared expense card using the active brand surface and semantic payment states.
  */
 @Composable
 fun SpaceExpenseItem(
@@ -63,14 +65,14 @@ fun SpaceExpenseItem(
 
     val (statusText, statusColor) = when {
         isPendingSettlement -> "Pending confirmation" to ErrorRed
-        expense.isSettlement -> "Settled up ✓" to Color(0xFF40D99A)
+        expense.isSettlement -> "Settled up ✓" to PockitColors.success
         expense.paidById == CurrentUserId -> {
             val lent = expense.amount - (myShare ?: 0.0)
-            if (lent > 0.005) "you lent ${formatMoney(lent)}" to Color(0xFF40D99A)
-            else "just you" to CocoaMuted
+            if (lent > 0.005) "you lent ${formatMoney(lent)}" to PockitColors.success
+            else "just you" to PockitColors.textMuted
         }
-        myShare != null -> "you owe ${formatMoney(myShare)}" to Color(0xFFFF9A62)
-        else -> "not involved" to CocoaMuted
+        myShare != null -> "you owe ${formatMoney(myShare)}" to PockitColors.warning
+        else -> "not involved" to PockitColors.textMuted
     }
 
     val subtitle = if (expense.isSettlement) {
@@ -84,39 +86,39 @@ fun SpaceExpenseItem(
         "Paid by $payerName • ${expense.dateLabel}"
     }
 
-    // Light category-aware surfaces match the transaction and friend-detail card system.
-    val (cardBg, avatarBg, iconTint) = remember(expense.isSettlement, expense.paidById, myShare, isPendingSettlement) {
+    // Keep the card neutral; payment state belongs in its icon and amount.
+    val (cardBg, avatarBg, iconTint) = run {
         when {
             isPendingSettlement -> Triple(
-                Color(0xFFFFF8F4), Color(0xFFFFE6D1), Color(0xFFE57B24)
+                PockitColors.surface, PockitColors.tintWarm, PockitColors.warning
             )
             expense.isSettlement -> Triple(
-                Color(0xFFF8FFFB), Color(0xFFDDF8EC), Color(0xFF078C62)
+                PockitColors.surface, PockitColors.successSoft, PockitColors.success
             )
             expense.paidById == CurrentUserId -> Triple(
-                Color(0xFFF7FFFB), Color(0xFFDDF8EC), Color(0xFF078C62)
+                PockitColors.surface, PockitColors.successSoft, PockitColors.success
             )
             myShare != null -> Triple(
-                Color(0xFFFFFAF7), Color(0xFFFFE5D4), Color(0xFFEA7B25)
+                PockitColors.surface, PockitColors.tintWarm, PockitColors.warning
             )
             else -> Triple(
-                Color(0xFFF8FBFF), Color(0xFFE0ECFF), Color(0xFF477CC7)
+                PockitColors.surface, PockitColors.tintCool, PockitColors.info
             )
         }
     }
 
     val iconVector = when {
-        isPendingSettlement -> Icons.Rounded.Schedule
-        expense.isSettlement -> Icons.Rounded.CheckCircle
-        else -> Icons.AutoMirrored.Rounded.ReceiptLong
+        isPendingSettlement -> Icons.Outlined.Schedule
+        expense.isSettlement -> Icons.Outlined.CheckCircle
+        else -> Icons.AutoMirrored.Outlined.ReceiptLong
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.horizontalGradient(listOf(Color.White, cardBg)))
+            .background(cardBg)
+            .border(1.dp, PockitColors.border, RoundedCornerShape(24.dp))
     ) {
         Canvas(Modifier.matchParentSize()) {
             val back = Path().apply {
@@ -160,9 +162,9 @@ fun SpaceExpenseItem(
                 text = expense.title,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 ),
-                color = CocoaEspresso,
+                color = PockitColors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -170,7 +172,7 @@ fun SpaceExpenseItem(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = CocoaMuted,
+                color = PockitColors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

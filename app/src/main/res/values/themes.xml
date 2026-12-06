@@ -4,13 +4,13 @@
     <!-- Base Application Theme -->
     <style name="Theme.Pockit" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#FFE95F76</item>
-        <item name="android:windowBackground">@color/pockit_cloud</item>
+        <item name="android:colorAccent">@color/pockit_primary</item>
+        <item name="android:windowBackground">@color/pockit_background</item>
     </style>
 
     <!-- Production Splash Screen Theme using AndroidX Core SplashScreen -->
     <style name="Theme.Pockit.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/pockit_cloud</item>
+        <item name="windowSplashScreenBackground">@color/pockit_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="windowSplashScreenAnimationDuration">400</item>
         <item name="postSplashScreenTheme">@style/Theme.Pockit</item>

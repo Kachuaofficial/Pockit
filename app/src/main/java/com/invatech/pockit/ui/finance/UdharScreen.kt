@@ -64,10 +64,10 @@ fun PersonalLedgerContent(vm: FinanceViewModel = viewModel()) {
                         Text("You'll receive", style = MaterialTheme.typography.labelLarge)
                         Text(Money.format(Money.sum(balances.values.filter { it > 0 })), style = MaterialTheme.typography.headlineMedium)
                         Text("You owe  ${Money.format(-Money.sum(balances.values.filter { it < 0 }))}")
-                        Button(onClick = { vm.clearError(); showAdd = true }) { Text("Add udhar") }
+                        Button(onClick = { vm.clearError(); showAdd = true }) { Text("Add money record") }
                     } }
 
-                    if (groups.isEmpty()) item { Text("Lent a friend money? Add their name and amount. They don't need Pockit.") }
+                    if (groups.isEmpty()) item { Text("Someone owes you, or you owe them? Add their name and amount. They don't need Pockit.") }
                     val friendNames = groups.keys.toList()
                     itemsIndexed(friendNames, key = { _, it -> it }) { index, name ->
                         val balance = balances[name] ?: 0L
@@ -87,45 +87,52 @@ fun PersonalLedgerContent(vm: FinanceViewModel = viewModel()) {
                         Text(person, style = MaterialTheme.typography.titleLarge, modifier = if (animations) Modifier.sharedElement(rememberSharedContentState("person_$person"), this@AnimatedContent) else Modifier)
                         val balance = balances[person] ?: 0L
                         Text(if (balance >= 0) "You'll receive ${Money.format(balance)}" else "You owe ${Money.format(-balance)}", style = MaterialTheme.typography.headlineSmall)
-                        Button(onClick = { vm.clearError(); showAdd = true }) { Text("Add entry / repayment") }
+                        Button(onClick = { vm.clearError(); showAdd = true }) { Text("Add money record") }
                     } }
                     val entries = groups[person].orEmpty()
                     items(entries, key = { it.id }) { row -> FinanceCard {
-                        Text(when(row.direction) { "LENT" -> "You lent"; "BORROWED" -> "You borrowed"; "RECEIVED" -> "Repayment received"; else -> "You repaid" }, style = MaterialTheme.typography.labelLarge)
+                        Text(when(row.direction) { "LENT" -> "You gave money"; "BORROWED" -> "You received money"; "RECEIVED" -> "They paid you back"; else -> "You paid them back" }, style = MaterialTheme.typography.labelLarge)
                         Text(Money.format(row.amountPaise), style = MaterialTheme.typography.titleLarge)
                         if (row.note.isNotBlank()) Text(row.note)
                         Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.occurredAt)), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { deleting = row }) { Text("Delete entry") }
+                        TextButton(onClick = { deleting = row }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Delete entry") }
                     } }
 
                 }
             }
         }
     }
-    deleting?.let { row -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete entry?") }, text = { Text("This removes the entry and recalculates this person's outstanding balance.") }, confirmButton = { TextButton(onClick = { vm.deleteEntry(row); deleting = null }, enabled = !busy) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
+    deleting?.let { row -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete entry?") }, text = { Text("This removes the entry and recalculates this person's outstanding balance.") }, confirmButton = { TextButton(onClick = { vm.deleteEntry(row); deleting = null }, enabled = !busy, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } }) }
     if (showAdd) {
         var name by remember { mutableStateOf(selected.orEmpty()) }
         var amount by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
         var direction by remember { mutableStateOf("LENT") }
-        AlertDialog(onDismissRequest = { if (!busy) showAdd = false }, title = { Text("Record udhar") }, text = {
+        AlertDialog(onDismissRequest = { if (!busy) showAdd = false }, title = { Text("Add money record") }, text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Friend's name") }, singleLine = true, enabled = selected == null)
+                OutlinedTextField(name, { name = it }, label = { Text("Person's name") }, singleLine = true, enabled = selected == null, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 AmountField(amount, { amount = it })
+                Text("What happened?", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(direction == "LENT", { direction = "LENT" }, label = { Text("I lent") })
-                    FilterChip(direction == "BORROWED", { direction = "BORROWED" }, label = { Text("I borrowed") })
+                    FilterChip(direction == "LENT", { direction = "LENT" }, label = { Text("They owe me") })
+                    FilterChip(direction == "BORROWED", { direction = "BORROWED" }, label = { Text("I owe them") })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(direction == "RECEIVED", { direction = "RECEIVED" }, label = { Text("Received back") })
-                    FilterChip(direction == "REPAID", { direction = "REPAID" }, label = { Text("I repaid") })
+                    FilterChip(direction == "RECEIVED", { direction = "RECEIVED" }, label = { Text("They paid back") })
+                    FilterChip(direction == "REPAID", { direction = "REPAID" }, label = { Text("I paid back") })
                 }
-                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") })
+                Text(when (direction) {
+                    "LENT" -> "You paid or gave money. They'll owe you."
+                    "BORROWED" -> "They paid or gave money. You'll owe them."
+                    "RECEIVED" -> "They returned money they owed you."
+                    else -> "You returned money you owed them."
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 Text("Udhar is a separate ledger. This entry does not change wallet spending or income.", style = MaterialTheme.typography.bodySmall)
                 ErrorNotice(error)
             }
         }, confirmButton = {
-            TextButton(onClick = { vm.addUdhar(name, Money.parse(amount)!!, direction, note) { showAdd = false } }, enabled = !busy && name.isNotBlank() && Money.parse(amount) != null) { Text(if (busy) "Saving…" else "Save") }
-        }, dismissButton = { TextButton(onClick = { showAdd = false }, enabled = !busy) { Text("Cancel") } })
+            TextButton(onClick = { vm.addUdhar(name, Money.parse(amount)!!, direction, note) { showAdd = false } }, enabled = !busy && name.isNotBlank() && Money.parse(amount) != null, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text(if (busy) "Saving…" else "Save") }
+        }, dismissButton = { TextButton(onClick = { showAdd = false }, enabled = !busy, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } })
     }
 }

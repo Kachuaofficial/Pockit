@@ -5,6 +5,7 @@ package com.invatech.pockit.ui.friends
  * Shows the current-user interpretation of direction and pending/confirmed/rejected records.
  */
 
+import com.invatech.pockit.ui.theme.PockitColors
 import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
@@ -28,16 +29,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Handshake
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -136,7 +137,7 @@ fun FriendDetailScreen(
                     Text("Send · 100 coins")
                 }
             },
-            dismissButton = { TextButton(onClick = { showReminderDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showReminderDialog = false }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } }
         )
     }
 
@@ -162,13 +163,13 @@ fun FriendDetailScreen(
                     onClick = {
                         showRemoveFriendDialog = false
                         onRemoveFriend()
-                    }
+                    }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
                 ) {
                     Text("Remove", color = ErrorRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveFriendDialog = false }) {
+                TextButton(onClick = { showRemoveFriendDialog = false }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) {
                     Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -212,7 +213,7 @@ fun FriendDetailScreen(
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = "Back",
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
@@ -225,7 +226,7 @@ fun FriendDetailScreen(
                                 Text(
                                     text = friend.name,
                                     fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -247,9 +248,9 @@ fun FriendDetailScreen(
                         if (balance > 0.009) {
                             IconButton(onClick = { showReminderDialog = true }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    imageVector = Icons.Outlined.NotificationsActive,
                                     contentDescription = "Send payment reminder",
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = com.invatech.pockit.ui.theme.PockitColors.brandText
                                 )
                             }
                         }
@@ -273,7 +274,7 @@ fun FriendDetailScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Share,
+                                imageVector = Icons.Outlined.Share,
                                 contentDescription = "Share",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -284,7 +285,7 @@ fun FriendDetailScreen(
                             onClick = { showRemoveFriendDialog = true }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PersonRemove,
+                                imageVector = Icons.Outlined.PersonRemove,
                                 contentDescription = "Remove Friend",
                                 tint = ErrorRed.copy(alpha = 0.8f),
                                 modifier = Modifier.size(20.dp)
@@ -343,7 +344,7 @@ fun FriendDetailScreen(
                         Text(
                             text = formatMoney(abs(balance)),
                             fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = heroAmountColor
                         )
 
@@ -361,7 +362,7 @@ fun FriendDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Handshake,
+                                        imageVector = Icons.Outlined.Handshake,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(16.dp)
@@ -392,14 +393,14 @@ fun FriendDetailScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondary) {
                                     Icon(
-                                        Icons.Rounded.NotificationsActive,
+                                        Icons.Outlined.NotificationsActive,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSecondary,
                                         modifier = Modifier.padding(10.dp).size(22.dp)
                                     )
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text("Request payment", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("Request payment", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     Text(
                                         "Send ${friend.name} a Pockit notification for ${formatMoney(balance)}.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -415,7 +416,7 @@ fun FriendDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
-                                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Choose reminder tone · 100 coins", fontWeight = FontWeight.Bold)
                             }
@@ -446,7 +447,7 @@ fun FriendDetailScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Handshake,
+                                                imageVector = Icons.Outlined.Handshake,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.secondary,
                                                 modifier = Modifier.size(20.dp)
@@ -475,7 +476,7 @@ fun FriendDetailScreen(
                                                 border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f)),
                                                 shape = CircleShape
                                             ) {
-                                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text("Reject", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                             }
@@ -485,7 +486,7 @@ fun FriendDetailScreen(
                                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                                 shape = CircleShape
                                             ) {
-                                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text("Confirm & Settle", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                             }
@@ -533,12 +534,12 @@ fun FriendDetailScreen(
                     }
                 }
 
-                // Quick Add Udhar Buttons (Maine Diya vs Maine Liya)
+                // Show the resulting balance in everyday language.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Lent
+                    // Money the friend owes the user.
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -553,14 +554,14 @@ fun FriendDetailScreen(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowDownward,
+                                imageVector = Icons.Outlined.ArrowDownward,
                                 contentDescription = null,
                                 tint = if (isDark) MintDark else MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
                             Text(
-                                text = "Lent",
+                                text = "They owe me",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) MintDark else MaterialTheme.colorScheme.onPrimaryContainer
@@ -568,7 +569,7 @@ fun FriendDetailScreen(
                         }
                     }
 
-                    // Borrowed
+                    // Money the user owes the friend.
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -583,14 +584,14 @@ fun FriendDetailScreen(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
+                                imageVector = Icons.Outlined.ArrowUpward,
                                 contentDescription = null,
                                 tint = if (isDark) PeachDark else MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
                             Text(
-                                text = "Borrowed",
+                                text = "I owe them",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) PeachDark else MaterialTheme.colorScheme.onTertiaryContainer
@@ -634,7 +635,7 @@ fun FriendDetailScreen(
                             ) {
 
                                 Text(
-                                    text = "No transactions with ${friend.name} yet.\nTap 'Lent' or 'Borrowed' to record.",
+                                    text = "No transactions with ${friend.name} yet.\nRecord who paid to start tracking.",
                                     fontSize = 13.sp,
                                     color = InkMuted,
                                     lineHeight = 18.sp,
@@ -686,28 +687,28 @@ private fun LedgerItemRow(
             }
         } else {
             tx.description.ifBlank {
-                if (tx.direction == ExpenseDirection.GAVE_UDHAR) "Lent" else "Borrowed"
+                if (tx.direction == ExpenseDirection.GAVE_UDHAR) "You paid" else "They paid"
             }
         }
     }
 
     // Light pastel themes keep the ledger readable while matching the unified Friends screen.
-    val (cardBg, avatarBg, iconTint, amountColor) = remember(tx.direction, tx.status) {
+    val (cardBg, avatarBg, iconTint, amountColor) = run {
         when {
             tx.status == TransactionStatus.REJECTED -> Tuple4(
-                Color(0xFFFFF8FA), Color(0xFFFFE5EC), Color(0xFFBE4969), Color(0xFF8B6C76)
+                PockitColors.surface, PockitColors.primarySoft, PockitColors.danger, PockitColors.textMuted
             )
             tx.direction == ExpenseDirection.GAVE_UDHAR -> Tuple4(
-                Color(0xFFF6FFFB), Color(0xFFDDF8EC), Color(0xFF07966A), Color(0xFF07966A)
+                PockitColors.surface, PockitColors.successSoft, PockitColors.success, PockitColors.success
             )
             tx.direction == ExpenseDirection.TOOK_UDHAR -> Tuple4(
-                Color(0xFFFFFAF7), Color(0xFFFFE7D5), Color(0xFFF28A2F), Color(0xFFE8466E)
+                PockitColors.surface, PockitColors.tintWarm, PockitColors.warning, PockitColors.danger
             )
             tx.direction == ExpenseDirection.SETTLE_UP -> Tuple4(
-                Color(0xFFF7FFFB), Color(0xFFDDF8EC), Color(0xFF07966A), Color(0xFF07966A)
+                PockitColors.surface, PockitColors.successSoft, PockitColors.success, PockitColors.success
             )
             else -> Tuple4(
-                Color(0xFFFCF9FF), Color(0xFFEFE3FF), Color(0xFF7543AD), Color(0xFF7543AD)
+                PockitColors.surface, PockitColors.elevated, PockitColors.brandText, PockitColors.brandText
             )
         }
     }
@@ -717,7 +718,7 @@ private fun LedgerItemRow(
             .fillMaxWidth()
             .shadow(4.dp, RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.horizontalGradient(listOf(Color.White, cardBg)))
+            .background(PockitColors.surface)
     ) {
         Canvas(Modifier.matchParentSize()) {
             val back = Path().apply {
@@ -756,11 +757,11 @@ private fun LedgerItemRow(
                     ) {
                         Icon(
                             imageVector = when {
-                                tx.status == TransactionStatus.REJECTED -> Icons.Rounded.Close
-                                tx.direction == ExpenseDirection.SETTLE_UP -> Icons.Rounded.Handshake
-                                tx.direction == ExpenseDirection.GAVE_UDHAR -> Icons.Rounded.ArrowDownward
-                                tx.direction == ExpenseDirection.TOOK_UDHAR -> Icons.Rounded.ArrowUpward
-                                else -> Icons.Rounded.CheckCircle
+                                tx.status == TransactionStatus.REJECTED -> Icons.Outlined.Close
+                                tx.direction == ExpenseDirection.SETTLE_UP -> Icons.Outlined.Handshake
+                                tx.direction == ExpenseDirection.GAVE_UDHAR -> Icons.Outlined.ArrowDownward
+                                tx.direction == ExpenseDirection.TOOK_UDHAR -> Icons.Outlined.ArrowUpward
+                                else -> Icons.Outlined.CheckCircle
                             },
                             contentDescription = null,
                             tint = iconTint,
@@ -780,7 +781,7 @@ private fun LedgerItemRow(
                                 text = cleanTitle,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.Bold
                                 ),
                                 color = CocoaEspresso,
                                 maxLines = 1,
@@ -794,14 +795,14 @@ private fun LedgerItemRow(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(9.dp))
-                                            .background(Color(0xFFFFE6C8))
+                                            .background(PockitColors.warningSoft)
                                             .padding(horizontal = 7.dp, vertical = 3.dp)
                                     ) {
                                         Text(
                                             text = "Pending",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFB86A10)
+                                            color = PockitColors.warning
                                         )
                                     }
                                 }
@@ -825,14 +826,14 @@ private fun LedgerItemRow(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(9.dp))
-                                                .background(Color(0xFFDDF8EC))
+                                                .background(PockitColors.successSoft)
                                                 .padding(horizontal = 7.dp, vertical = 3.dp)
                                         ) {
                                             Text(
                                                 text = "Settled ✓",
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF087D59)
+                                                color = PockitColors.success
                                             )
                                         }
                                     }
@@ -843,7 +844,7 @@ private fun LedgerItemRow(
                         Text(
                             text = tx.formattedDate,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = Color(0xFF786C7B),
+                            color = PockitColors.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -878,12 +879,12 @@ private fun LedgerItemRow(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = .72f))
+                            .background(PockitColors.surface.copy(alpha = .72f))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Delete,
+                            imageVector = Icons.Outlined.Delete,
                             contentDescription = "Delete",
-                            tint = Color(0xFF826F7B),
+                            tint = PockitColors.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -917,7 +918,7 @@ private fun LedgerItemRow(
                     Button(
                         onClick = onConfirm,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF40D99A), contentColor = com.invatech.pockit.ui.theme.PockitBackground),
+                        colors = ButtonDefaults.buttonColors(containerColor = PockitColors.success, contentColor = PockitColors.onSuccess),
                         modifier = Modifier.height(26.dp)
                     ) {
                         Text("Confirm", fontSize = 10.sp, fontWeight = FontWeight.Bold)

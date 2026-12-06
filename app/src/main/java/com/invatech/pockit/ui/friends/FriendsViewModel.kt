@@ -238,6 +238,7 @@ class FriendsViewModel(
             val desc = if (payerId == myUid) "Paid settlement" else "Marked settlement"
             val txId = UUID.randomUUID().toString()
 
+            com.invatech.pockit.ui.common.mascot.SaveCelebrations.play(com.invatech.pockit.ui.common.mascot.SaveCelebrationKind.SETTLED, 0, label = "Settle-up sent")
             repository.addExpense(
                 friendId = friendId,
                 direction = ExpenseDirection.SETTLE_UP,

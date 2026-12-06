@@ -19,8 +19,8 @@ object QrCodeGenerator {
     fun generateQrBitmap(
         content: String,
         sizePx: Int = 512,
-        darkColor: Color = Color(0xFF111111),
-        lightColor: Color = Color.White
+        darkColor: Color = com.invatech.pockit.ui.theme.PockitFixedColors.qrDark,
+        lightColor: Color = com.invatech.pockit.ui.theme.PockitFixedColors.qrLight
     ): Bitmap? {
         if (content.isBlank()) return null
         return try {

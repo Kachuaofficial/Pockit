@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +26,7 @@ import com.invatech.pockit.ui.space.model.Space
 import com.invatech.pockit.ui.space.util.formatMoney
 import com.invatech.pockit.ui.theme.Ink
 import com.invatech.pockit.ui.theme.Mint
+import com.invatech.pockit.ui.theme.PockitColors
 
 @Composable
 fun HouseholdSummaryCard(
@@ -32,11 +34,17 @@ fun HouseholdSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val totalSpent = space.totalSpent
-    // Compute total paid by each member for household
+    val paidByMember = remember(space.expenses) {
+        buildMap<String, Double> {
+            space.expenses.forEach { expense ->
+                if (!expense.isSettlement && expense.isConfirmed) {
+                    put(expense.paidById, (get(expense.paidById) ?: 0.0) + expense.amount)
+                }
+            }
+        }
+    }
     val memberContributions = space.members.map { member ->
-        val spent = space.expenses
-            .filter { !it.isSettlement && it.isConfirmed && it.paidById == member.id }
-            .sumOf { it.amount }
+        val spent = paidByMember[member.id] ?: 0.0
         val percentage = if (totalSpent > 0) ((spent / totalSpent) * 100).toInt() else 0
         Triple(member, spent, percentage)
     }
@@ -44,7 +52,7 @@ fun HouseholdSummaryCard(
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(26.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, PockitColors.border),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -69,14 +77,14 @@ fun HouseholdSummaryCard(
                     )
                 }
                 Surface(
-                    color = Mint.copy(alpha = 0.4f),
+                    color = PockitColors.primarySoft,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = "Joint Budget",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Ink,
+                        color = PockitColors.onPrimarySoft,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -91,12 +99,12 @@ fun HouseholdSummaryCard(
                 Text(
                     text = formatMoney(totalSpent),
                     style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            HorizontalDivider(color = PockitColors.textMuted.copy(alpha = .45f))
 
             Text(
                 text = "Member Contributions",

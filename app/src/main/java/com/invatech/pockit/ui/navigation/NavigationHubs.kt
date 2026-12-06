@@ -1,195 +1,223 @@
 package com.invatech.pockit.ui.navigation
 
+/*
+ * Groups tab hub (mockup): friend and Space balances with entry points to both.
+ */
+
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.PieChart
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.invatech.pockit.ui.finance.PageHeading
-import com.invatech.pockit.ui.theme.PockitBlue
-import com.invatech.pockit.ui.theme.PockitCoral
-import com.invatech.pockit.ui.theme.PockitGreen
-import com.invatech.pockit.ui.theme.PockitLavender
-import com.invatech.pockit.ui.theme.PockitOrange
-import com.invatech.pockit.ui.theme.PockitPurple
-import com.invatech.pockit.ui.theme.PockitSecondaryText
-import com.invatech.pockit.ui.theme.PockitSurface
-import com.invatech.pockit.ui.theme.PockitTeal
-import com.invatech.pockit.ui.theme.PockitYellow
-import com.invatech.pockit.ui.theme.LocalFestivalTheme
-import com.invatech.pockit.ui.theme.ChristmasCardDecor
-import com.invatech.pockit.ui.space.util.CrossSpaceSettlement
 import com.invatech.pockit.domain.Money
-import androidx.compose.material.icons.rounded.AutoAwesome
+import com.invatech.pockit.ui.common.design.PockitCircleButton
+import com.invatech.pockit.ui.common.design.PockitIconTile
+import com.invatech.pockit.ui.common.design.PockitStatusBanner
+import com.invatech.pockit.ui.common.design.PockitTabHeader
+import com.invatech.pockit.ui.common.design.PockitTone
+import com.invatech.pockit.ui.friends.model.FriendWithBalance
+import com.invatech.pockit.ui.space.model.Space
+import com.invatech.pockit.ui.space.util.CrossSpaceSettlement
+import com.invatech.pockit.ui.theme.PockitColors
+import com.invatech.pockit.ui.theme.PockitRadius
+import com.invatech.pockit.ui.theme.PockitSpacing
 
+/**
+ * Groups tab (mockup): what you'll get back vs owe across friends and Spaces, the Friends & Udhaar
+ * card, the Shared Spaces card, plus pending settlements and cross-space smart settlement hints.
+ */
 @Composable
 fun GroupsHubScreen(
-    friendCount: Int,
-    spaceCount: Int,
+    receivablePaise: Long,
+    payablePaise: Long,
+    friends: List<FriendWithBalance>,
+    spaces: List<Space>,
+    userId: String,
     pendingSettlements: Int,
     smartSettlements: List<CrossSpaceSettlement>,
     onFriends: () -> Unit,
-    onSpaces: () -> Unit
+    onSpaces: () -> Unit,
+    onOpenSpace: (String) -> Unit
 ) {
-    val palette = LocalFestivalTheme.current.palette
+    val palette = PockitColors
+    var addMenu by remember { mutableStateOf(false) }
+    val owingFriends = remember(friends) { friends.filter { it.netBalance > 0.005 }.sortedByDescending { it.netBalance } }
+    val openFriends = remember(friends) { friends.count { kotlin.math.abs(it.netBalance) > 0.005 } }
+    val toCollect = remember(owingFriends) { owingFriends.sumOf { Money.legacyPaise(it.netBalance) } }
+    val topSpace = remember(spaces) { spaces.maxByOrNull { it.expenses.size } }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = PockitSpacing.screen, vertical = PockitSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(PockitSpacing.lg)
     ) {
-        item { PageHeading("Groups", "Friends, shared expenses and settlements in one place.") }
-        if (pendingSettlements > 0) {
-            item {
-                Surface(
-                    color = palette.secondarySoft,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "$pendingSettlements settlement${if (pendingSettlements == 1) "" else "s"} need attention",
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-        if (smartSettlements.isNotEmpty()) {
-            item {
-                val top = smartSettlements.first()
-                Surface(
-                    color = palette.primarySoft,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier.padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = palette.primary)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Cross-Space Smart Settlement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (top.netPaise > 0) "${top.friendName} can pay you ${Money.format(top.netPaise)} instead of settling ${top.sourceCount} balances separately."
-                                else "You can pay ${top.friendName} ${Money.format(-top.netPaise)} instead of settling ${top.sourceCount} balances separately.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
-                            )
-                            if (smartSettlements.size > 1) Text("+${smartSettlements.size - 1} more smart suggestion(s)", style = MaterialTheme.typography.labelSmall, color = palette.primary)
-                        }
+        item {
+            PockitTabHeader(title = "Groups", eyebrow = "Better, together") {
+                Box {
+                    PockitCircleButton(Icons.Outlined.Add, "Add friend or space", { addMenu = true })
+                    DropdownMenu(addMenu, { addMenu = false }) {
+                        DropdownMenuItem(text = { Text("Add a friend") }, leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, onClick = { addMenu = false; onFriends() })
+                        DropdownMenuItem(text = { Text("New shared space") }, leadingIcon = { Icon(Icons.Outlined.Home, null) }, onClick = { addMenu = false; onSpaces() })
                     }
                 }
             }
         }
         item {
-            HubCard(
-                title = "Friends & Udhar",
-                subtitle = "Track personal balances and confirm repayments",
-                meta = "$friendCount connected",
-                icon = Icons.Rounded.People,
-                tint = palette.primary,
-                background = palette.primarySoft,
+            Surface(color = palette.elevated, shape = PockitRadius.cardShape, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(PockitSpacing.xl)) {
+                    BalanceColumn("You'll get back", receivablePaise, palette.success, Modifier.weight(1f))
+                    BalanceColumn("You owe", payablePaise, palette.danger, Modifier.weight(1f))
+                }
+            }
+        }
+        if (pendingSettlements > 0) item {
+            PockitStatusBanner(
+                icon = Icons.Outlined.HourglassTop,
+                title = if (pendingSettlements == 1) "1 settlement needs attention" else "$pendingSettlements settlements need attention",
+                message = "Confirm repayments so balances stay right.",
+                tone = PockitTone.Warning,
                 onClick = onFriends
             )
         }
-        item {
-            HubCard(
-                title = "Shared Spaces",
-                subtitle = "Split trips, homes and group expenses",
-                meta = "$spaceCount active",
-                icon = Icons.Rounded.Groups,
-                tint = palette.secondary,
-                background = palette.secondarySoft,
-                onClick = onSpaces
+        if (smartSettlements.isNotEmpty()) item {
+            val top = smartSettlements.first()
+            PockitStatusBanner(
+                icon = Icons.Outlined.AutoAwesome,
+                title = "Smart settlement",
+                message = (if (top.netPaise > 0) "${top.friendName} can pay you ${Money.format(top.netPaise)}"
+                else "You can pay ${top.friendName} ${Money.format(-top.netPaise)}") +
+                    " instead of settling ${top.sourceCount} balances separately." +
+                    if (smartSettlements.size > 1) " +${smartSettlements.size - 1} more." else ""
             )
         }
-    }
-}
-
-@Composable
-fun MoneyToolsScreen(
-    onBack: () -> Unit,
-    onAccounts: () -> Unit,
-    onDebt: () -> Unit,
-    onGoals: () -> Unit,
-    onBudgets: () -> Unit,
-    onPlanner: () -> Unit
-) {
-    val palette = LocalFestivalTheme.current.palette
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item { PageHeading("Money tools", "Plan, protect and grow your money.", onBack) }
-        item { HubCard("Accounts & Net Worth", "See real wealth and what is safe to spend", "Assets, dues and reserves", Icons.Rounded.AccountBalanceWallet, palette.primary, palette.primarySoft, onAccounts) }
-        item { HubCard("Debt & EMI", "Loans, repayments and upcoming dues", "Stay on schedule", Icons.Rounded.AccountBalanceWallet, palette.secondary, palette.secondarySoft, onDebt) }
-        item { HubCard("Savings goals", "Build funds for the things that matter", "Track progress", Icons.Rounded.Savings, palette.primary, palette.primarySoft, onGoals) }
-        item { HubCard("Budgets", "Set monthly and category spending limits", "Control spending", Icons.Rounded.PieChart, palette.accent, palette.elevated, onBudgets) }
-        item { HubCard("Pocket planner", "Plan how long your available balance can last", "Plan ahead", Icons.Rounded.Today, palette.primary, palette.surface, onPlanner) }
-    }
-}
-
-@Composable
-private fun HubCard(
-    title: String,
-    subtitle: String,
-    meta: String,
-    icon: ImageVector,
-    tint: Color,
-    background: Color,
-    onClick: () -> Unit
-) {
-    Box(Modifier.fillMaxWidth()) {
-      Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = background)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = if (LocalFestivalTheme.current.isChristmas) 28.dp else 18.dp, bottom = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = .82f)) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(12.dp))
+        item {
+            GroupsFeatureCard(
+                icon = Icons.Outlined.Group,
+                iconContainer = palette.primary,
+                iconTint = palette.onPrimary,
+                title = "Friends & Udhaar",
+                tagline = "Small loans. Clear friendships.",
+                actionLabel = if (friends.isEmpty()) "Add your first friend" else "View friends",
+                onClick = onFriends
+            ) {
+                Text(
+                    if (toCollect > 0) "${Money.format(toCollect)} to collect" else if (friends.isEmpty()) "No friends yet" else "All settled up",
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = palette.text
+                )
+                Text(
+                    when {
+                        friends.isEmpty() -> "Connect a friend to track who owes whom."
+                        openFriends == 0 -> "${friends.size} friend${if (friends.size == 1) "" else "s"}, no open balances."
+                        else -> "$openFriends friend${if (openFriends == 1) " has" else "s have"} an open balance"
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = palette.textMuted
+                )
+                owingFriends.firstOrNull()?.let { top ->
+                    Text(
+                        "${top.friend.name.substringBefore(' ')} owes you ${Money.format(Money.legacyPaise(top.netBalance))}",
+                        style = MaterialTheme.typography.bodyMedium, color = palette.success, modifier = Modifier.padding(top = PockitSpacing.sm)
+                    )
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = PockitSecondaryText)
-                Text(meta, style = MaterialTheme.typography.labelMedium, color = tint)
-            }
-            Icon(Icons.Rounded.ArrowForward, contentDescription = "Open $title", tint = tint)
         }
-      }
-      ChristmasCardDecor()
+        item {
+            GroupsFeatureCard(
+                icon = Icons.Outlined.Home,
+                iconContainer = palette.elevated,
+                iconTint = palette.text,
+                title = "Shared Spaces",
+                tagline = "Split the moments, not the fun.",
+                actionLabel = if (spaces.isEmpty()) "Create a space" else "Explore ${spaces.size} space${if (spaces.size == 1) "" else "s"}",
+                onClick = onSpaces
+            ) {
+                if (topSpace == null) {
+                    Text("Trips, flats, parties", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = palette.text)
+                    Text("Create a space and split expenses with your people.", style = MaterialTheme.typography.bodyMedium, color = palette.textMuted)
+                } else {
+                    Text(topSpace.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = palette.text, maxLines = 1)
+                    Text(
+                        "${topSpace.members.size} ${if (topSpace.members.size == 1) "person" else "people"} · ${Money.format(Money.legacyPaise(topSpace.totalSpent))} in shared expenses",
+                        style = MaterialTheme.typography.bodyMedium, color = palette.textMuted
+                    )
+                    Row(Modifier.padding(top = PockitSpacing.sm), horizontalArrangement = Arrangement.spacedBy(PockitSpacing.sm)) {
+                        spaces.take(3).forEach { space ->
+                            Surface(onClick = { onOpenSpace(space.id) }, color = palette.elevated, shape = PockitRadius.tileShape) {
+                                Text(space.name, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BalanceColumn(label: String, amountPaise: Long, color: Color, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = PockitColors.textMuted)
+        Text(Money.format(amountPaise), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+    }
+}
+
+/** White feature card used on Groups: icon tile + title/tagline, a body slot and a trailing action row. */
+@Composable
+private fun GroupsFeatureCard(
+    icon: ImageVector,
+    iconContainer: Color,
+    iconTint: Color,
+    title: String,
+    tagline: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+    body: @Composable ColumnScope.() -> Unit
+) {
+    Surface(onClick = onClick, color = PockitColors.surface, shape = PockitRadius.cardShape, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(PockitSpacing.xl), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)) {
+                PockitIconTile(icon, container = iconContainer, tint = iconTint, size = 52.dp)
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(tagline, style = MaterialTheme.typography.bodySmall, color = PockitColors.textMuted)
+                }
+            }
+            Spacer(Modifier.height(PockitSpacing.md))
+            body()
+            Row(Modifier.fillMaxWidth().padding(top = PockitSpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                Text(actionLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = PockitColors.text)
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ package com.invatech.pockit.ui.notification
  * Notification-listener access is a separate OS permission from permission to display Pockit notifications.
  */
 
+import com.invatech.pockit.ui.theme.PockitColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,21 +102,21 @@ fun UpiPermissionSheet(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     UpiFeatureRow(
-                        icon = Icons.Rounded.Bolt,
-                        iconTint = Color(0xFFF57C00),
+                        icon = Icons.Outlined.Bolt,
+                        iconTint = PockitColors.warning,
                         title = "Review before saving",
                         description = "Supported completed payments appear in your UPI inbox. Edit the amount or category, approve, or dismiss."
                     )
 
                     UpiFeatureRow(
-                        icon = Icons.Rounded.Lock,
+                        icon = Icons.Outlined.Lock,
                         iconTint = MintDeep,
                         title = "On-device parsing",
                         description = "Android grants broad notification access. Pockit filters by supported payment app before parsing. Raw notification text is not saved. Structured payment drafts sync privately to your account for review; only approved entries change your wallet."
                     )
 
                     UpiFeatureRow(
-                        icon = Icons.Rounded.Tune,
+                        icon = Icons.Outlined.Tune,
                         iconTint = CocoaEspresso,
                         title = "Complete Control",
                         description = "Pause or turn off auto-tracking anytime with a single toggle in your Profile settings."
@@ -146,7 +147,7 @@ fun UpiPermissionSheet(
 
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()
             ) {
                 Text(
                     text = "Not Now",

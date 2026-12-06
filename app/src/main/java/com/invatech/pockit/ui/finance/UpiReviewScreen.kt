@@ -31,16 +31,16 @@ fun UpiReviewScreen(onBack: () -> Unit, vm: FinanceViewModel = viewModel()) {
             var direction by remember(record.id) { mutableStateOf(record.direction) }
             FinanceCard {
                 Text(record.note, style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(name, { name = it }, label = { Text("Paid to / received from") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text("Paid to / received from") }, modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 AmountField(amount, { amount = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(direction == "EXPENSE", { direction = "EXPENSE" }, label = { Text("Money out") })
                     FilterChip(direction == "INCOME", { direction = "INCOME" }, label = { Text("Money in") })
                 }
-                OutlinedTextField(category, { category = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(category, { category = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth(), colors = com.invatech.pockit.ui.theme.pockitTextFieldColors())
                 Text("Transfers between your own accounts should be dismissed to avoid counting them as income or spending.", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { vm.reject(record) }, enabled = !busy) { Text("Dismiss") }
+                    TextButton(onClick = { vm.reject(record) }, enabled = !busy, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Dismiss") }
                     Button(onClick = { vm.approve(record, name.trim(), Money.parse(amount)!!, direction, category.trim()) },
                         enabled = !busy && name.isNotBlank() && category.isNotBlank() && Money.parse(amount) != null) { Text("Approve & add") }
                 }

@@ -1,19 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android XML colour resources used by platform themes and launcher artwork. -->
+<!-- Platform/XML mirror of the Compose brand palette (ui/theme/PockitPalette.kt). Keep in sync. -->
 <resources>
-    <color name="purple_200">#FFFFB454</color>
-    <color name="purple_500">#FFFF850F</color>
-    <color name="purple_700">#FFFF5C00</color>
-    <color name="teal_200">#FF40D99A</color>
-    <color name="teal_700">#FF40D99A</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-
-    <!-- Pockit Brand Warm Colors -->
-    <color name="pockit_cloud">#FFFFFBF6</color>
-    <color name="pockit_ink">#FF493A48</color>
-    <color name="pockit_mint">#FFDDF5E9</color>
-    <color name="pockit_mint_deep">#FF43A989</color>
-    <color name="pockit_lavender">#FFECE3FF</color>
-    <color name="pockit_peach">#FFFFE1D6</color>
+    <color name="pockit_background">#FFF5F2EA</color>
+    <color name="pockit_surface">#FFFFFFFF</color>
+    <color name="pockit_primary">#FFF2CF57</color>
+    <color name="pockit_on_primary">#FF23231D</color>
+    <color name="pockit_primary_soft">#FFFAEFC6</color>
+    <color name="pockit_on_primary_soft">#FF5C4700</color>
+    <color name="pockit_text">#FF23231D</color>
+    <color name="pockit_text_muted">#FF6B675D</color>
 </resources>

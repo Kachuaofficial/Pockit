@@ -38,12 +38,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -80,18 +85,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invatech.pockit.domain.Money
-import com.invatech.pockit.ui.common.ads.PockitBannerAd
 import com.invatech.pockit.ui.common.ads.PockitNativeAdCard
 import com.invatech.pockit.ui.common.motion.MotionSettings
 import com.invatech.pockit.ui.finance.ErrorNotice
 import com.invatech.pockit.ui.finance.FinanceCard
 import com.invatech.pockit.ui.finance.PageHeading
-import com.invatech.pockit.ui.home.components.AddWalletTransactionSheet
 import com.invatech.pockit.ui.home.components.ExpressiveWalletTransactionCard
-import com.invatech.pockit.ui.home.model.Category
 import com.invatech.pockit.ui.home.model.WalletTransactionType
-import com.invatech.pockit.ui.theme.ChristmasCardDecor
-import com.invatech.pockit.ui.theme.LocalFestivalTheme
+import com.invatech.pockit.ui.theme.PockitColors
 import kotlinx.coroutines.CancellationException
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -105,39 +106,20 @@ private fun TransactionSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    val surface = MaterialTheme.colorScheme.surface
+    val palette = com.invatech.pockit.ui.theme.PockitColors
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                ambientColor = com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .2f),
-                spotColor = com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .14f)
-            ),
-        shape = shape,
-        color = surface,
-        border = BorderStroke(1.dp, com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .2f))
+        modifier = modifier.fillMaxWidth().height(56.dp),
+        shape = com.invatech.pockit.ui.theme.PockitRadius.pillShape,
+        color = palette.surface
     ) {
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(com.invatech.pockit.ui.theme.PockitOrange),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.text),
+            cursorBrush = SolidColor(palette.brandText),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            surface,
-                            com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .22f),
-                            com.invatech.pockit.ui.theme.PastelLilac.copy(alpha = .16f)
-                        )
-                    )
-                )
                 .semantics { contentDescription = "Search transactions" },
             decorationBox = { input ->
                 Row(
@@ -145,30 +127,13 @@ private fun TransactionSearchBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = com.invatech.pockit.ui.theme.PockitOrange,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Icon(Icons.Outlined.Search, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(22.dp))
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (query.isBlank()) {
-                            Text(
-                                "Search transactions",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        if (query.isBlank()) Text("Search by title or category", style = MaterialTheme.typography.bodyLarge, color = palette.textSubtle)
                         input()
                     }
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Clear search",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = palette.textMuted)
                     }
                 }
             }
@@ -176,198 +141,29 @@ private fun TransactionSearchBar(
     }
 }
 
-@Composable
-private fun TransactionsHeader(onBack: () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(152.dp).shadow(
-            4.dp,
-            shape,
-            ambientColor = com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .14f),
-            spotColor = com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .1f)
-        ),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .1f))
-    ) {
-        Box(
-            Modifier.background(
-                Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.surface,
-                        com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .25f),
-                        com.invatech.pockit.ui.theme.PastelLilac.copy(alpha = .28f)
-                    )
-                )
-            )
-        ) {
-            Box(
-                Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(128.dp)
-                    .graphicsLayer { rotationZ = 9f }
-                    .background(
-                        com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .58f),
-                        RoundedCornerShape(44.dp)
-                    )
-            )
-            Box(
-                Modifier.align(Alignment.CenterEnd).padding(end = 30.dp, top = 8.dp)
-                    .width(108.dp).height(92.dp)
-                    .graphicsLayer { rotationZ = -9f }
-                    .background(
-                        com.invatech.pockit.ui.theme.PastelLilac.copy(alpha = .52f),
-                        RoundedCornerShape(38.dp)
-                    )
-            )
-            Box(
-                Modifier.align(Alignment.BottomEnd).width(156.dp).height(44.dp)
-                    .background(
-                        com.invatech.pockit.ui.theme.PastelPeach.copy(alpha = .42f),
-                        RoundedCornerShape(topStart = 48.dp)
-                    )
-            )
-            Column(
-                Modifier.align(Alignment.CenterStart).padding(start = 14.dp, end = 146.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(40.dp).background(
-                        MaterialTheme.colorScheme.surface.copy(alpha = .72f),
-                        RoundedCornerShape(14.dp)
-                    )
-                ) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
-                }
-                Text(
-                    "Transactions",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 28.sp,
-                        lineHeight = 32.sp
-                    ),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-                Text(
-                    "Track, search and manage your money",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
-            }
-            Image(
-                painter = painterResource(com.invatech.pockit.R.drawable.pockit_transactions_wallet),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp)
-                    .width(148.dp)
-                    .height(124.dp)
-            )
-            ChristmasCardDecor()
-        }
-    }
-}
-
+/** Beige month card from the mockup: month label, total spent and (when present) money in. */
 @Composable
 private fun MonthlyTransactionSummary(
     incomePaise: Long,
     expensePaise: Long,
     monthLabel: String
 ) {
-    val shape = RoundedCornerShape(26.dp)
-    Surface(
-        modifier = Modifier.fillMaxWidth().shadow(
-            5.dp,
-            shape,
-            ambientColor = com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .18f),
-            spotColor = com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .12f)
-        ),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .12f))
-    ) {
-        Box(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.surface,
-                        com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .28f),
-                        com.invatech.pockit.ui.theme.PastelLilac.copy(alpha = .18f)
-                    )
+    val palette = com.invatech.pockit.ui.theme.PockitColors
+    Surface(modifier = Modifier.fillMaxWidth(), shape = com.invatech.pockit.ui.theme.PockitRadius.cardShape, color = palette.elevated) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(monthLabel.uppercase(), style = MaterialTheme.typography.labelMedium, letterSpacing = .6.sp, color = palette.textMuted)
+                Text(
+                    "${Money.format(expensePaise)} spent",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            )
-        ) {
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                listOf(15.dp, 25.dp, 37.dp, 50.dp).forEach { barHeight ->
-                    Box(
-                        Modifier.width(9.dp).height(barHeight).background(
-                            com.invatech.pockit.ui.theme.PockitOrange.copy(alpha = .24f),
-                            RoundedCornerShape(8.dp)
-                        )
-                    )
-                }
+                if (incomePaise > 0) Text("${Money.format(incomePaise)} received", style = MaterialTheme.typography.bodySmall, color = palette.success)
             }
-            Column(
-                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = if (LocalFestivalTheme.current.isChristmas) 30.dp else 18.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("This Month", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Box(Modifier.weight(1f))
-                    Icon(
-                        Icons.Rounded.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Text(
-                        monthLabel,
-                        modifier = Modifier.padding(start = 6.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(17.dp), tint = com.invatech.pockit.ui.theme.IncomeGreen)
-                            Text("Income", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
-                        }
-                        Text(
-                            Money.format(incomePaise),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = com.invatech.pockit.ui.theme.IncomeGreen,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Box(
-                        Modifier.padding(horizontal = 14.dp).width(1.dp).height(52.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.ArrowUpward, null, Modifier.size(17.dp), tint = com.invatech.pockit.ui.theme.ExpenseRed)
-                            Text("Expense", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
-                        }
-                        Text(
-                            Money.format(expensePaise),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = com.invatech.pockit.ui.theme.ExpenseRed,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-            ChristmasCardDecor()
+            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.text, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -417,26 +213,16 @@ private fun buildDateSections(
 
 @Composable
 private fun TransactionDateHeader(section: TransactionDateSection) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            color = com.invatech.pockit.ui.theme.PastelPink.copy(alpha = .42f),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text(
-                section.label,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Box(Modifier.weight(1f))
+    val palette = com.invatech.pockit.ui.theme.PockitColors
+    val net = remember(section.transactions) {
+        Money.sum(section.transactions.map { if (it.type == WalletTransactionType.INCOME) it.amountPaise else -it.amountPaise })
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(section.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.text)
         Text(
-            "${section.transactions.size} ${if (section.transactions.size == 1) "transaction" else "transactions"}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            (if (net >= 0) "+" else "−") + Money.format(kotlin.math.abs(net)),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (net >= 0) palette.success else palette.textMuted
         )
     }
 }
@@ -444,16 +230,19 @@ private fun TransactionDateHeader(section: TransactionDateSection) {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AllTransactionsScreen(
-    homeViewModel: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modifier
+    homeViewModel: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modifier,
+    onEditTransaction: (String) -> Unit = {}
 ) {
     val state by homeViewModel.uiState.collectAsState()
     val animations by MotionSettings.enabled.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var categoryMenu by remember { mutableStateOf(false) }
+    val categories = remember(state.transactions) { state.transactions.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<HomeTransactionUi?>(null) }
     var deleting by remember { mutableStateOf<HomeTransactionUi?>(null) }
-    var saving by remember { mutableStateOf(false) }
     val currentMonthTransactions = remember(state.transactions) {
         val now = Calendar.getInstance()
         state.transactions.filter { transaction ->
@@ -470,12 +259,12 @@ fun AllTransactionsScreen(
     val monthlyExpense = remember(currentMonthTransactions) {
         Money.sum(currentMonthTransactions.filter { it.type == WalletTransactionType.EXPENSE }.map { it.amountPaise })
     }
-    val monthLabel = remember { SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date()) }
-    val rows = remember(state.transactions, query, filter) {
+    val monthLabel = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date()) }
+    val rows = remember(state.transactions, query, filter, category) {
         state.transactions.filter {
-            (filter == "All" || it.type.name == filter) && (it.title.contains(
-                query, true
-            ) || it.category.contains(query, true))
+            (filter == "All" || it.type.name == filter) &&
+                (category == null || it.category == category) &&
+                (it.title.contains(query, true) || it.category.contains(query, true))
         }
     }
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -485,11 +274,6 @@ fun AllTransactionsScreen(
             progress.collect { /* tracking */ }
             selected = null
         } catch (_: CancellationException) {
-        }
-    }
-    LaunchedEffect(saving, state.isLoading) {
-        if (saving && !state.isLoading) {
-            saving = false; if (state.errorMessage == null) editing = null
         }
     }
     SharedTransitionLayout(modifier) {
@@ -513,32 +297,51 @@ fun AllTransactionsScreen(
             val detail = state.transactions.firstOrNull { it.id == id }
             LazyColumn(
                 contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
                     if (detail == null) {
-                        TransactionsHeader(onBack)
+                        com.invatech.pockit.ui.common.design.PockitTabHeader(
+                            title = "Transactions",
+                            eyebrow = "Your money, at a glance"
+                        ) {
+                            com.invatech.pockit.ui.common.design.PockitCircleButton(
+                                if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
+                                if (searchOpen) "Close search" else "Search transactions",
+                                onClick = { if (searchOpen) query = ""; searchOpen = !searchOpen }
+                            )
+                        }
                     } else {
                         PageHeading("Transaction", onBack = { selected = null })
                     }
                 }
                 item { ErrorNotice(state.errorMessage) }
                 if (detail == null) {
-                    item {
+                    if (searchOpen || query.isNotEmpty()) item {
                         TransactionSearchBar(
                             query = query,
                             onQueryChange = { query = it }
                         )
                     }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                "All", "EXPENSE", "INCOME"
-                            ).forEach { item ->
-                                FilterChip(filter == item, { filter = item }, label = {
-                                    Text(
-                                        item.lowercase().replaceFirstChar { it.uppercase() })
-                                })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("All" to "All", "EXPENSE" to "Expenses", "INCOME" to "Income").forEach { (key, label) ->
+                                com.invatech.pockit.ui.common.design.PockitFilterPill(label, filter == key, { filter = key })
+                            }
+                            Box {
+                                com.invatech.pockit.ui.common.design.PockitCircleButton(
+                                    Icons.Outlined.Tune,
+                                    if (category == null) "Filter by category" else "Category: $category",
+                                    onClick = { categoryMenu = true },
+                                    size = 44.dp,
+                                    badgeCount = if (category == null) 0 else 1
+                                )
+                                DropdownMenu(categoryMenu, { categoryMenu = false }) {
+                                    DropdownMenuItem(text = { Text("All categories") }, onClick = { category = null; categoryMenu = false })
+                                    categories.forEach { name ->
+                                        DropdownMenuItem(text = { Text(name) }, onClick = { category = name; categoryMenu = false })
+                                    }
+                                }
                             }
                         }
                     }
@@ -549,18 +352,18 @@ fun AllTransactionsScreen(
                             monthLabel = monthLabel
                         )
                     }
-                    if (rows.isNotEmpty()) item {
-                        PockitBannerAd(
-                            placementKey = "AllTransactionsScreen.banner.1",
-                            modifier = Modifier.padding(vertical = 4.dp)
+                    if (state.isInitialLoad && state.isLoading) item {
+                        com.invatech.pockit.ui.common.design.LoadingState(label = "Loading transactions")
+                    } else if (rows.isEmpty()) item {
+                        val filtered = query.isNotBlank() || filter != "All" || category != null
+                        com.invatech.pockit.ui.common.design.EmptyState(
+                            icon = Icons.Outlined.Search,
+                            mascot = if (filtered) null else com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY,
+                            title = if (filtered) "No matching transactions" else "No transactions yet",
+                            message = if (filtered) "Try another search or clear the filters." else "Your saved expenses and income appear here.",
+                            actionLabel = if (filtered) "Clear filters" else null,
+                            onAction = if (filtered) ({ query = ""; filter = "All"; category = null }) else null
                         )
-                    }
-                    if (rows.isEmpty()) item {
-                        FinanceCard {
-                            Text(if (query.isBlank()) "No transactions yet" else "No matching transactions"); Text(
-                            "Your saved expenses and income appear here."
-                        )
-                        }
                     }
                     transactionSections.forEach { section ->
                         item(key = "date_${section.dayKey}") {
@@ -568,12 +371,14 @@ fun AllTransactionsScreen(
                         }
                         itemsIndexed(section.transactions, key = { _, tx -> tx.id }) { localIndex, tx ->
                             val absoluteIndex = section.startIndex + localIndex
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ExpressiveWalletTransactionCard(
                                     transaction = tx,
-                                    onEdit = { homeViewModel.clearError(); editing = tx },
+                                    onEdit = { homeViewModel.clearError(); onEditTransaction(tx.id) },
                                     onDelete = { deleting = tx },
                                     onClick = { selected = tx.id },
+                                    showDay = false,
+                                    showDivider = localIndex < section.transactions.lastIndex,
                                     modifier = if (animations) Modifier
                                         .animateItem()
                                         .sharedBounds(
@@ -607,9 +412,8 @@ fun AllTransactionsScreen(
                                     rememberSharedContentState("card_${detail.id}"),
                                     this@AnimatedContent
                                 ) else Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(26.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, com.invatech.pockit.ui.theme.WarmBorder)
+                            shape = com.invatech.pockit.ui.theme.PockitRadius.cardShape,
+                            color = MaterialTheme.colorScheme.surface
                         ) {
                             Column(
                                 Modifier.padding(24.dp),
@@ -634,9 +438,7 @@ fun AllTransactionsScreen(
                                     ),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (detail.type == WalletTransactionType.EXPENSE) com.invatech.pockit.ui.theme.CocoaEspresso else Color(
-                                        0xFF21664F
-                                    ),
+                                    color = if (detail.type == WalletTransactionType.EXPENSE) com.invatech.pockit.ui.theme.PockitColors.text else com.invatech.pockit.ui.theme.PockitColors.success,
                                     modifier = if (animations) Modifier.sharedElement(
                                         rememberSharedContentState("amount_${detail.id}"),
                                         this@AnimatedContent
@@ -649,9 +451,12 @@ fun AllTransactionsScreen(
                                     ?.let { DateFormat.getDateTimeInstance().format(it) }
                                     ?: "Just now", style = MaterialTheme.typography.bodyMedium)
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    FilledTonalButton(onClick = {
-                                        homeViewModel.clearError(); editing = detail
-                                    }, modifier = Modifier.weight(1f)) { Text("Edit entry") }
+                                    Button(onClick = {
+                                        homeViewModel.clearError(); onEditTransaction(detail.id)
+                                    }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(
+                                        containerColor = com.invatech.pockit.ui.theme.PockitColors.primary,
+                                        contentColor = com.invatech.pockit.ui.theme.PockitColors.onPrimary
+                                    )) { Text("Edit entry") }
                                     OutlinedButton(
                                         onClick = { deleting = detail },
                                         modifier = Modifier.weight(1f),
@@ -667,23 +472,6 @@ fun AllTransactionsScreen(
         }
     }
 
-    editing?.let { tx ->
-        AddWalletTransactionSheet(
-            initialType = tx.type,
-            initialTitle = tx.title,
-            initialAmountPaise = tx.amountPaise,
-            initialCategory = Category.entries.firstOrNull { it.name.equals(tx.category, true) }
-                ?: Category.Other,
-            isEditing = true,
-            isLoading = saving,
-            canSave = !state.isLoading,
-            errorMessage = state.errorMessage,
-            onDismiss = { if (!saving) editing = null },
-            onSave = { title, amount, type, category ->
-                saving = true
-                homeViewModel.updateTransaction(tx.id, title, amount, type, category)
-            })
-    }
     deleting?.let { tx ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -692,8 +480,8 @@ fun AllTransactionsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     homeViewModel.deleteTransaction(tx.id); deleting = null; selected = null
-                }) { Text("Delete") }
+                }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { deleting = null }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") } })
     }
 }
