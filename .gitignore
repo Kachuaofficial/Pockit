@@ -24,3 +24,20 @@ local.properties
 *.jks
 *.keystore
 *.pem
+
+# Play Developer API service-account keys (never commit)
+tools/play/.secrets/
+*-sa.json
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Release build outputs (AAB/APK/mapping are built locally, uploaded to Play)
+/app/release/
+
+# Generated marketing media (rebuild from marketing/ad_video/src)
+/marketing/ad_video/audio/
+/marketing/ad_video/previews/
+/marketing/ad_video/*.mp4
+/marketing/ad_video/*_poster.png
