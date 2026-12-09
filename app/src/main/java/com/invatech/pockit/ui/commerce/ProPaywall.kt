@@ -111,7 +111,7 @@ fun ProPaywallDialog(onDismiss: (purchased: Boolean) -> Unit) {
     val openedFree = remember { state.isPro == false }
     LaunchedEffect(state.isPro) {
         if (openedFree && state.isPro == true) {
-            com.invatech.pockit.ui.common.mascot.MomoMoments.show("Welcome to Pockit Pro", "No ads, every tool unlocked. Thanks for backing Pockit!")
+            com.invatech.pockit.ui.common.mascot.MomoMoments.show("Welcome to Pockit Pro", "No ads, every tool unlocked. Thanks for backing Pockit!", suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.CELEBRATING)
             onDismiss(true)
         }
     }

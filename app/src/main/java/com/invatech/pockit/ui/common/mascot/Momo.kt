@@ -5,7 +5,8 @@ package com.invatech.pockit.ui.common.mascot
  * Shivam's mascot.svg (512 x 512 viewport). Body, arms, feet and face are separate so they can
  * animate: idle bob/breathing and blinking, mood faces, arm waves and a tap "headpat" jump.
  * All motion is read in the draw phase (no recomposition per frame) and switches off when
- * MotionSettings is disabled. Illustration colours come from MomoColors in PockitPalette.kt.
+ * MotionSettings is disabled. Illustration colours come from LocalMascotSkin (MascotSkins.kt), so Momo follows the Store theme;
+ * MomoColors is the default skin.
  */
 
 import androidx.compose.animation.core.Animatable
@@ -51,7 +52,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.invatech.pockit.ui.common.motion.MotionSettings
-import com.invatech.pockit.ui.theme.MomoColors
+import com.invatech.pockit.ui.theme.LocalMascotSkin
+import com.invatech.pockit.ui.theme.MomoSkin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -118,6 +120,7 @@ fun Momo(
     contentDescription: String = "Momo, your Pockit buddy"
 ) {
     val motion by MotionSettings.enabled.collectAsState()
+    val skin = LocalMascotSkin.current.momo
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var reaction by remember { mutableStateOf<MomoMood?>(null) }
@@ -220,21 +223,21 @@ fun Momo(
                     rotate(wiggle.value, pivot = Offset(256f, 300f))
                     scale(scaleX = (1f - breathe / 2f) * (2f - squash.value), scaleY = (1f + breathe) * squash.value, pivot = Offset(256f, 440f))
                 }) {
-                    drawMomo(face, armLift, blink.value, t, phase != null)
+                    drawMomo(skin, face, armLift, blink.value, t, phase != null)
                 }
             }
         }
     }
 }
 
-private fun DrawScope.drawMomo(face: MomoMood, armLift: Float, blink: Float, t: Float, animated: Boolean) {
-    val outline = MomoColors.outline
+private fun DrawScope.drawMomo(skin: MomoSkin, face: MomoMood, armLift: Float, blink: Float, t: Float, animated: Boolean) {
+    val outline = skin.outline
     val line = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val bodyBrush = Brush.linearGradient(
-        0f to MomoColors.bodyLight, 0.57f to MomoColors.bodyMid, 1f to MomoColors.bodyDeep,
+        0f to skin.bodyLight, 0.57f to skin.bodyMid, 1f to skin.bodyDeep,
         start = Offset(145f, 70f), end = Offset(392f, 417f)
     )
-    val feetBrush = Brush.verticalGradient(listOf(MomoColors.feetTop, MomoColors.feetBottom), startY = 375f, endY = 455f)
+    val feetBrush = Brush.verticalGradient(listOf(skin.feetTop, skin.feetBottom), startY = 375f, endY = 455f)
 
     // Feet sit behind the body.
     listOf(MomoArt.footLeft, MomoArt.footRight).forEach {
@@ -243,7 +246,7 @@ private fun DrawScope.drawMomo(face: MomoMood, armLift: Float, blink: Float, t: 
     }
     // Body with its soft shade kept inside the silhouette.
     drawPath(MomoArt.body, bodyBrush)
-    clipPath(MomoArt.body) { drawPath(MomoArt.shade, MomoColors.shade, alpha = 0.24f) }
+    clipPath(MomoArt.body) { drawPath(MomoArt.shade, skin.shade, alpha = 0.24f) }
     drawPath(MomoArt.body, outline, style = line)
 
     // Arms rotate about the shoulders: positive lift raises both.
@@ -254,21 +257,21 @@ private fun DrawScope.drawMomo(face: MomoMood, armLift: Float, blink: Float, t: 
     rotate(armLift, pivot = Offset(ARM_LEFT_PIVOT_X, ARM_LEFT_PIVOT_Y)) {
         drawPath(MomoArt.leftArmFill, bodyBrush)
         drawPath(MomoArt.leftArmEdge, outline, style = line)
-        drawPath(MomoArt.armShine, MomoColors.shine, alpha = 0.75f)
+        drawPath(MomoArt.armShine, skin.shine, alpha = 0.75f)
     }
     drawPath(MomoArt.creases, outline, style = Stroke(width = 8f, cap = StrokeCap.Round))
 
     // Glossy highlights.
-    drawPath(MomoArt.headShine, MomoColors.shine, alpha = 0.92f)
+    drawPath(MomoArt.headShine, skin.shine, alpha = 0.92f)
     rotate(-34f, pivot = Offset(369f, 115f)) {
-        drawOval(MomoColors.shine, topLeft = Offset(359f, 102f), size = Size(20f, 26f), alpha = 0.85f)
+        drawOval(skin.shine, topLeft = Offset(359f, 102f), size = Size(20f, 26f), alpha = 0.85f)
     }
 
-    drawFace(face, blink, t, animated)
+    drawFace(skin, face, blink, t, animated)
 }
 
-private fun DrawScope.drawFace(face: MomoMood, blink: Float, t: Float, animated: Boolean) {
-    val outline = MomoColors.outline
+private fun DrawScope.drawFace(skin: MomoSkin, face: MomoMood, blink: Float, t: Float, animated: Boolean) {
+    val outline = skin.outline
     val thin = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
     // Eyes
@@ -282,7 +285,7 @@ private fun DrawScope.drawFace(face: MomoMood, blink: Float, t: Float, animated:
                     val w = 19.6f * eyeScale
                     val h = 22f * eyeScale * blink
                     drawOval(outline, topLeft = Offset(c.x - w / 2f, c.y - h / 2f), size = Size(w, h))
-                    if (blink > 0.6f) drawCircle(MomoColors.eyeGlint, radius = 2.5f, center = Offset(c.x - 3f, c.y - 4f), alpha = 0.85f)
+                    if (blink > 0.6f) drawCircle(skin.eyeGlint, radius = 2.5f, center = Offset(c.x - 3f, c.y - 4f), alpha = 0.85f)
                 }
             }
         }
@@ -293,18 +296,18 @@ private fun DrawScope.drawFace(face: MomoMood, blink: Float, t: Float, animated:
         MomoMood.HAPPY -> {
             drawPath(MomoArt.mouthHappy, outline)
             drawPath(MomoArt.mouthHappy, outline, style = Stroke(5f, join = StrokeJoin.Round))
-            drawPath(MomoArt.tongueHappy, MomoColors.tongue)
+            drawPath(MomoArt.tongueHappy, skin.tongue)
         }
         MomoMood.EXCITED -> {
             drawPath(MomoArt.mouthExcited, outline)
             drawPath(MomoArt.mouthExcited, outline, style = Stroke(5f, join = StrokeJoin.Round))
-            drawPath(MomoArt.tongueExcited, MomoColors.tongue)
+            drawPath(MomoArt.tongueExcited, skin.tongue)
         }
         MomoMood.WORRIED -> {
             drawPath(MomoArt.mouthWorried, outline, style = thin)
             drawPath(MomoArt.browsWorried, outline, style = Stroke(7f, cap = StrokeCap.Round))
             val drip = if (animated) (sin(t) + 1f) * 3f else 0f
-            translate(top = drip) { drawPath(MomoArt.sweat, MomoColors.sweat, alpha = 0.9f) }
+            translate(top = drip) { drawPath(MomoArt.sweat, skin.sweat, alpha = 0.9f) }
         }
         MomoMood.SLEEPY -> {
             drawOval(outline, topLeft = Offset(259f, 245f), size = Size(15f, 18f))
@@ -330,6 +333,6 @@ private fun DrawScope.drawFace(face: MomoMood, blink: Float, t: Float, animated:
     listOf(
         Offset(171f, 247f), Offset(184f, 246f), Offset(342f, 230f), Offset(355f, 228f)
     ).forEach { start ->
-        drawLine(MomoColors.blush, start, Offset(start.x - 4f, start.y + 9f), strokeWidth = 8.5f, cap = StrokeCap.Round, alpha = blushAlpha)
+        drawLine(skin.blush, start, Offset(start.x - 4f, start.y + 9f), strokeWidth = 8.5f, cap = StrokeCap.Round, alpha = blushAlpha)
     }
 }

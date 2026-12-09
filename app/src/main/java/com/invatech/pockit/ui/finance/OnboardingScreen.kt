@@ -56,6 +56,9 @@ private data class IntroPage(val label: String, val title: String, val highlight
     /** Text-safe accent from the active palette. */
     val accent: Color @Composable @ReadOnlyComposable get() = accentOf(LocalPockitPalette.current)
 }
+/** The "Good friends" page, where Suzu leads. */
+private const val FRIENDS_PAGE = 2
+
 private val IntroPages = listOf(
     IntroPage("THE BIG PICTURE", "Money, in", "full flow.", "From your first coffee to your next big plan. Give every rupee a place to belong.", { it.brandText }),
     IntroPage("MAKE IT HAPPEN", "Little savings.", "Big possibilities.", "A new laptop. That long-awaited trip. Build a budget that makes room for your life.", { it.warning }),
@@ -114,11 +117,22 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                             }
                         }, contentAlignment = Alignment.Center) {
                             LiquidArtwork(index, page.accent, phase, motion, if (motion) scroll else 0f)
-                            // Momo greets on every page and cheers on the last one.
-                            com.invatech.pockit.ui.common.mascot.Momo(
+                            // Momo greets on the money pages, Suzu takes the friends page, and both
+                            // appear on the first and last pages (cheering on the last one).
+                            val cheer = if (index == IntroPages.lastIndex && pager.currentPage == index) "intro_done" else null
+                            if (index != FRIENDS_PAGE) com.invatech.pockit.ui.common.mascot.Momo(
                                 modifier = Modifier.align(Alignment.BottomStart).size(heroHeight * .36f),
                                 mood = if (index % 2 == 1) com.invatech.pockit.ui.common.mascot.MomoMood.EXCITED else com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY,
-                                celebrateKey = if (index == IntroPages.lastIndex && pager.currentPage == index) "intro_done" else null
+                                celebrateKey = cheer
+                            )
+                            if (index == FRIENDS_PAGE || index == 0 || index == IntroPages.lastIndex) com.invatech.pockit.ui.common.mascot.Suzu(
+                                modifier = Modifier.align(if (index == FRIENDS_PAGE) Alignment.BottomStart else Alignment.BottomEnd).size(heroHeight * .4f),
+                                mood = when (index) {
+                                    0 -> com.invatech.pockit.ui.common.mascot.SuzuMood.WELCOME
+                                    FRIENDS_PAGE -> com.invatech.pockit.ui.common.mascot.SuzuMood.HAPPY
+                                    else -> com.invatech.pockit.ui.common.mascot.SuzuMood.SURPRISED
+                                },
+                                celebrateKey = cheer
                             )
                         }
                         Spacer(Modifier.height(12.dp))

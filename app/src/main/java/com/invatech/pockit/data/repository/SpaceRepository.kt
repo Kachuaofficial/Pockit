@@ -171,45 +171,16 @@ class SpaceRepository(
      */
     suspend fun joinSpace(code: String): JoinResult {
         val cleaned = code.trim().uppercase()
-        val uid = currentUserId
-        val userName = currentUserName
-
         return try {
-            val querySnapshot = firestore.collection("spaces")
-                .whereEqualTo("inviteCode", cleaned)
-                .limit(1)
-                .get()
-                .await()
-
-            if (querySnapshot.isEmpty) {
-                return JoinResult.NotFound
-            }
-
-            val doc = querySnapshot.documents.first()
-            val spaceId = doc.id
-            @Suppress("UNCHECKED_CAST")
-            val memberIds = (doc.get("memberIds") as? List<String>) ?: emptyList()
-
-            if (uid in memberIds) {
-                return JoinResult.AlreadyMember
-            }
-
-            val newMember = mapOf(
-                "id" to uid,
-                "name" to userName
-            )
-
-            firestore.collection("spaces")
-                .document(spaceId)
-                .update(
-                    "memberIds", FieldValue.arrayUnion(uid),
-                    "members", FieldValue.arrayUnion(newMember)
-                )
-                .await()
-
-            JoinResult.Success(spaceId)
+            val result = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-south2")
+                .getHttpsCallable("joinSpaceByInvite")
+                .call(mapOf("code" to cleaned, "name" to currentUserName)).await().data as? Map<*, *>
+                ?: return JoinResult.NotFound
+            val id = result["spaceId"] as? String ?: return JoinResult.NotFound
+            if (result["status"] == "ALREADY_MEMBER") JoinResult.AlreadyMember else JoinResult.Success(id)
         } catch (e: Exception) {
-            JoinResult.NotFound
+            if ((e as? com.google.firebase.functions.FirebaseFunctionsException)?.code == com.google.firebase.functions.FirebaseFunctionsException.Code.NOT_FOUND) JoinResult.NotFound
+            else throw e
         }
     }
 
@@ -245,14 +216,14 @@ class SpaceRepository(
         title: String,
         amount: Double,
         paidById: String,
-        shares: Map<String, Double>
-    ) {
+        shares: Map<String, Double>,
+        expenseId: String = UUID.randomUUID().toString()
+    ): String {
         val amountPaise = com.invatech.pockit.domain.Money.parse(java.math.BigDecimal.valueOf(amount).toPlainString()) ?: error("Enter an amount with at most two decimal places.")
         require(amountPaise in 1..com.invatech.pockit.domain.Money.MAX_AMOUNT && title.isNotBlank())
         val sharesPaise = shares.mapValues { com.invatech.pockit.domain.Money.legacyPaise(it.value) }
         require(sharesPaise.values.all { it >= 0 } && com.invatech.pockit.domain.Money.sum(sharesPaise.values) == amountPaise) { "Shares must add up to the total." }
         val actualPayerId = currentUserId // Enforce current user as payer
-        val expenseId = UUID.randomUUID().toString()
         val dateLabel = todayLabel()
 
         val expenseData = mapOf(
@@ -275,6 +246,7 @@ class SpaceRepository(
             .document(expenseId)
             .set(expenseData)
             .await()
+        return expenseId
     }
 
     /**
@@ -282,8 +254,7 @@ class SpaceRepository(
      * claim and remains excluded from confirmed net positions until acknowledgement; this method
      * does not transfer money.
      */
-    suspend fun settle(spaceId: String, settlement: Settlement) {
-        val expenseId = UUID.randomUUID().toString()
+    suspend fun settle(spaceId: String, settlement: Settlement, expenseId: String = UUID.randomUUID().toString()) {
         val dateLabel = todayLabel()
 
         val settlementData = mapOf(

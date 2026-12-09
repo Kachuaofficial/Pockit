@@ -35,6 +35,12 @@ interface LoanDao {
     @Query("SELECT * FROM loan_payments WHERE id = :id LIMIT 1")
     suspend fun getPayment(id: String): LoanPaymentEntity?
 
+    @Query("SELECT * FROM loan_payments WHERE walletSyncRequested = 1 ORDER BY paidAtMillis, id")
+    suspend fun paymentsNeedingWalletSync(): List<LoanPaymentEntity>
+
+    @Query("UPDATE loan_payments SET walletSyncRequested = 0 WHERE id = :paymentId")
+    suspend fun markWalletSynced(paymentId: String)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPayment(payment: LoanPaymentEntity)
 

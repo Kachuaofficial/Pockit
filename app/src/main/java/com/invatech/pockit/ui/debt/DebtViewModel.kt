@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class DebtUiState(
     val loans: List<LoanEntity> = emptyList(),
@@ -29,10 +30,34 @@ class DebtViewModel(
     private val walletRepository: WalletRepository = WalletRepository()
 ) : ViewModel() {
     private val message = MutableStateFlow<String?>(null)
+    private val paymentInProgress = AtomicBoolean(false)
 
     val uiState: StateFlow<DebtUiState> = combine(repository.observeLoans(), message) { loans, notice ->
         DebtUiState(loans, repository.summary(loans), loading = false, message = notice)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtUiState())
+
+    init {
+        viewModelScope.launch {
+            com.invatech.pockit.data.network.NetworkMonitor.online.collect { online ->
+                if (online) reconcileWalletOutbox()
+            }
+        }
+    }
+
+    private suspend fun reconcileWalletOutbox() {
+        repository.paymentsNeedingWalletSync().forEach { payment ->
+            val loan = repository.loan(payment.loanId) ?: return@forEach
+            runCatching {
+                walletRepository.addTransaction(
+                    title = "${loan.name} EMI", amountPaise = payment.amountPaise,
+                    type = WalletTransactionType.EXPENSE, category = "Loan repayment",
+                    requestId = payment.linkedTransactionId,
+                    occurredAtMillis = payment.paidAtMillis, accountId = payment.walletAccountId
+                )
+            }.onSuccess { repository.markWalletSynced(payment.id) }
+                .onFailure { message.value = "Loan payment is saved. Its wallet entry will retry: ${it.message ?: "connection unavailable"}" }
+        }
+    }
 
     fun loan(id: String) = repository.observeLoan(id)
     fun payments(id: String): StateFlow<List<LoanPaymentEntity>> = repository.observePayments(id)
@@ -54,17 +79,25 @@ class DebtViewModel(
         addExpense: Boolean,
         onSaved: () -> Unit
     ) = viewModelScope.launch {
+        if (!paymentInProgress.compareAndSet(false, true)) return@launch
         val paymentId = UUID.randomUUID().toString()
-        runCatching {
-            val transactionId = if (addExpense) walletRepository.addTransaction(
-                title = "${loan.name} EMI",
-                amountPaise = amountPaise,
-                type = WalletTransactionType.EXPENSE,
-                category = "Loan repayment",
-                requestId = "emi_$paymentId"
-            ).second else null
-            repository.recordPayment(loan.id, amountPaise, type, notes, paymentId = paymentId, transactionId = transactionId)
-        }.onSuccess { onSaved() }.onFailure { message.value = it.message ?: "Payment could not be recorded." }
+        try { runCatching {
+            val transactionId = if (addExpense) "emi_$paymentId" else null
+            val accountId = if (addExpense) com.invatech.pockit.data.repository.MoneyAccountRepository.lastUsed(WalletTransactionType.EXPENSE) else null
+            // The local payment and its wallet operation ID commit first. If cloud work is
+            // interrupted, this Room outbox replays the same idempotent wallet request.
+            val appliedPaise = repository.recordPayment(loan.id, amountPaise, type, notes, paymentId = paymentId,
+                transactionId = transactionId, walletAccountId = accountId)
+            if (transactionId != null) {
+                runCatching {
+                    walletRepository.addTransaction("${loan.name} EMI", appliedPaise, WalletTransactionType.EXPENSE,
+                        "Loan repayment", requestId = transactionId, accountId = accountId)
+                }.onSuccess { repository.markWalletSynced(paymentId) }
+                    .onFailure { message.value = "Payment saved. The linked wallet expense will retry when connected." }
+            }
+            onSaved()
+        }.onFailure { message.value = it.message ?: "Payment could not be recorded." }
+        } finally { paymentInProgress.set(false) }
     }
 
     fun clearMessage() { message.value = null }

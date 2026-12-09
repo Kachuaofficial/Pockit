@@ -78,8 +78,11 @@ fun PerksScreen(
     val activity = remember(context) { context.findActivity() }
     val controller = remember { RewardedFeatureController() }
     val coinController = remember { RewardedCoinController() }
+    // The widget unlock uses its own plain rewarded video, never the +200 coin ad.
+    val widgetController = remember { RewardedFeatureController(availableToPro = true) }
     val ad by controller.state.collectAsState()
     val coinAd by coinController.state.collectAsState()
+    val widgetAd by widgetController.state.collectAsState()
     val adsReady by AdManager.adsReady.collectAsState()
     val online = rememberOnline()
     val accessVersion by RewardedFeatureAccess.updates.collectAsState()
@@ -87,7 +90,9 @@ fun PerksScreen(
     val activeTheme by ThemeSettings.storeTheme.collectAsState()
     val proState by ProSubscriptionManager.state.collectAsState()
 
-    DisposableEffect(controller, coinController) { onDispose { controller.close(); coinController.close() } }
+    DisposableEffect(controller, coinController, widgetController) {
+        onDispose { controller.close(); coinController.close(); widgetController.close() }
+    }
     LaunchedEffect(adsReady, online, proState.isPro) {
         if (adsReady && online) {
             if (proState.isPro != true) controller.load()
@@ -101,12 +106,15 @@ fun PerksScreen(
             android.appwidget.AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
     }
     val widgetUnlocked = gamification.progress.widgetUnlocked
+    LaunchedEffect(adsReady, online, widgetUnlocked, gamification.progress.synced) {
+        if (adsReady && online && gamification.progress.synced && !widgetUnlocked) widgetController.load()
+    }
     val onWatchWidget: () -> Unit = {
-        if (coinAd.ready && activity != null) {
+        if (widgetAd.ready && activity != null) {
             gamificationViewModel.prepareAd(RewardPlacement.WIDGET_UNLOCK) { sessionId ->
-                coinController.show(activity) { gamificationViewModel.claimCoinAd(sessionId) }
+                widgetController.show(activity) { gamificationViewModel.claimCoinAd(sessionId) }
             }
-        } else coinController.load()
+        } else widgetController.load()
     }
     val onPinWidget: () -> Unit = {
         scope.launch {
@@ -121,15 +129,15 @@ fun PerksScreen(
             unlocked = widgetUnlocked,
             checking = gamification.loading || !gamification.progress.synced,
             highlighted = highlighted,
-            adState = coinAd,
-            enabled = online && adsReady && !gamification.actionInProgress && !coinAd.loading && !coinAd.showing,
+            adState = widgetAd,
+            enabled = online && adsReady && !gamification.actionInProgress && !widgetAd.loading && !widgetAd.showing,
             pinSupported = pinSupported,
             onWatch = onWatchWidget,
             onPin = onPinWidget
         )
     }
-    LaunchedEffect(coinAd.showing) {
-        if (!coinAd.showing && !gamification.actionInProgress && gamification.pendingAdSessionId != null) gamificationViewModel.cancelPendingAd()
+    LaunchedEffect(coinAd.showing, widgetAd.showing) {
+        if (!coinAd.showing && !widgetAd.showing && !gamification.actionInProgress && gamification.pendingAdSessionId != null) gamificationViewModel.cancelPendingAd()
     }
 
     var showPaywall by rememberSaveable { mutableStateOf(false) }
@@ -267,8 +275,8 @@ fun PerksScreen(
                                     widgetUnlocked && pinSupported -> StoreActionPill("Add", enabled = true, filled = false, onClick = onPinWidget)
                                     widgetUnlocked -> Icon(Icons.Outlined.CheckCircle, "Unlocked", tint = PockitColors.success)
                                     else -> StoreActionPill(
-                                        label = if (coinAd.loading || coinAd.showing) "Loading" else "Unlock",
-                                        enabled = online && adsReady && !gamification.actionInProgress && !coinAd.loading && !coinAd.showing,
+                                        label = if (widgetAd.loading || widgetAd.showing) "Loading" else "Unlock",
+                                        enabled = online && adsReady && !gamification.actionInProgress && !widgetAd.loading && !widgetAd.showing,
                                         onClick = onWatchWidget
                                     )
                                 }

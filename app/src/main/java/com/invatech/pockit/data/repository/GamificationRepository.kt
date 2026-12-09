@@ -71,8 +71,7 @@ class GamificationRepository(
                             .orEmpty().filterIsInstance<String>().toSet(),
                         unlockedThemes = (snapshot.get("unlockedThemes") as? List<*>)
                             .orEmpty().filterIsInstance<String>().toSet(),
-                        widgetUnlocked = snapshot.getBoolean("widgetUnlocked") == true ||
-                            snapshot.getBoolean("fullAccess") == true,
+                        widgetUnlocked = snapshot.getBoolean("widgetUnlocked") == true,
                         spinNextAtMillis = snapshot.getLong("spinNextAtMillis") ?: 0,
                         synced = true
                     )

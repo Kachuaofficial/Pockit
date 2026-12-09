@@ -104,7 +104,7 @@ private fun unlockFlow(context: Context) = appIntent(context, "unlock") { putExt
 const val WIDGET_UNLOCK_ROUTE = "perks/widget"
 
 /** Large amounts switch to ₹1.2L-style compact text so they never clip. */
-private fun amount(paise: Long, limit: Int): String = Money.format(paise).let { if (it.length > limit) Money.compact(paise) else it }
+private fun amount(paise: Long, limit: Int, hidden: Boolean = false): String = if (hidden) com.invatech.pockit.data.accounts.AmountPrivacy.MASK else Money.format(paise).let { if (it.length > limit) Money.compact(paise) else it }
 
 @Composable
 private fun WidgetRoot(snapshot: WidgetSnapshot, dateLabel: String, dayLabels: List<String>) {
@@ -145,12 +145,12 @@ private fun CompactWidget(data: WidgetSnapshot.Ready) {
         Spacer(GlanceModifier.defaultWeight())
         Label("SAFE TODAY", role { it.onHeroMuted })
         Text(
-            amount(data.safeTodayPaise, 9),
+            amount(data.safeTodayPaise, 9, data.hideAmounts),
             style = TextStyle(color = role { it.onHero }, fontSize = 24.sp, fontWeight = FontWeight.Bold),
             maxLines = 1
         )
         Text(
-            "Balance ${amount(data.balancePaise, 10)}",
+            "Balance ${amount(data.balancePaise, 10, data.hideAmounts)}",
             style = TextStyle(color = role { it.onHeroMuted }, fontSize = 11.sp),
             maxLines = 1
         )
@@ -217,7 +217,7 @@ private fun TallWidget(data: WidgetSnapshot.Ready, dateLabel: String, dayLabels:
             if (data.recent.isEmpty()) {
                 Spacer(GlanceModifier.height(6.dp))
                 Text("No entries yet. Tap Add expense to start.", style = TextStyle(color = role { it.textMuted }, fontSize = 12.sp))
-            } else data.recent.take(rows).forEachIndexed { index, tx -> RecentRow(tx, dayLabels.getOrElse(index) { "" }) }
+            } else data.recent.take(rows).forEachIndexed { index, tx -> RecentRow(tx, dayLabels.getOrElse(index) { "" }, data.hideAmounts) }
         }
     }
 }
@@ -231,7 +231,7 @@ private fun HeroCard(data: WidgetSnapshot.Ready, modifier: GlanceModifier) {
     ) {
         Label("BALANCE", role { it.onHeroMuted })
         Text(
-            amount(data.balancePaise, 12),
+            amount(data.balancePaise, 12, data.hideAmounts),
             style = TextStyle(color = role { it.onHero }, fontSize = 26.sp, fontWeight = FontWeight.Bold),
             maxLines = 1
         )
@@ -241,14 +241,14 @@ private fun HeroCard(data: WidgetSnapshot.Ready, modifier: GlanceModifier) {
                 GlanceModifier.cornerRadius(10.dp).background(role { it.plum }).padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    "Safe today ${amount(data.safeTodayPaise, 10)}",
+                    "Safe today ${amount(data.safeTodayPaise, 10, data.hideAmounts)}",
                     style = TextStyle(color = role { it.onPlum }, fontSize = 11.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1
                 )
             }
             Spacer(GlanceModifier.width(8.dp))
             Text(
-                "Spent ${amount(data.spentTodayPaise, 9)}",
+                "Spent ${amount(data.spentTodayPaise, 9, data.hideAmounts)}",
                 style = TextStyle(color = role { it.onHeroMuted }, fontSize = 11.sp),
                 maxLines = 1
             )
@@ -257,7 +257,7 @@ private fun HeroCard(data: WidgetSnapshot.Ready, modifier: GlanceModifier) {
 }
 
 @Composable
-private fun RecentRow(tx: WidgetTransaction, dayLabel: String) {
+private fun RecentRow(tx: WidgetTransaction, dayLabel: String, hidden: Boolean) {
     Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(GlanceModifier.defaultWeight()) {
             Text(
@@ -273,7 +273,7 @@ private fun RecentRow(tx: WidgetTransaction, dayLabel: String) {
         }
         Spacer(GlanceModifier.width(8.dp))
         Text(
-            (if (tx.income) "+" else "−") + Money.format(tx.amountPaise),
+            if (hidden) com.invatech.pockit.data.accounts.AmountPrivacy.MASK else (if (tx.income) "+" else "−") + Money.format(tx.amountPaise),
             style = TextStyle(
                 color = if (tx.income) role { it.success } else role { it.danger },
                 fontSize = 13.sp,

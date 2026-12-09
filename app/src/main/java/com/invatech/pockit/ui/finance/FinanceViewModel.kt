@@ -57,9 +57,12 @@ class FinanceViewModel : ViewModel() {
      * key, then marks the review APPROVED. These are two operations, not one cross-record
      * transaction; the stable wallet key protects a retry from a second balance effect.
      */
-    fun approve(record: FinanceRecord, name: String, amount: Long, direction: String, category: String) = perform {
+    fun approve(record: FinanceRecord, name: String, amount: Long, direction: String, category: String, accountId: String?) = perform {
         require(record.owner == owner && amount in 1..Money.MAX_AMOUNT && name.isNotBlank())
-        WalletRepository().addTransaction(name, amount, WalletTransactionType.valueOf(direction), category, "upi_${record.id}", record.occurredAt)
+        val type = WalletTransactionType.valueOf(direction)
+        WalletRepository().addTransaction(name, amount, type, category, "upi_${record.id}", record.occurredAt,
+            accountId = accountId)
+        com.invatech.pockit.data.repository.MoneyAccountRepository.rememberUsed(type, accountId)
         repo.status(record, "APPROVED")
     }
     fun reject(record: FinanceRecord) = perform { repo.status(record, "REJECTED") }
@@ -68,7 +71,7 @@ class FinanceViewModel : ViewModel() {
      * position. Saves a personal-ledger record; this is separate from the connected-friend
      * repository.
      */
-    fun addUdhar(name: String, amount: Long, direction: String, note: String, onSaved: () -> Unit) = perform {
+    fun addUdhar(name: String, amount: Long, direction: String, note: String, accountId: String? = null, onSaved: () -> Unit) = perform {
         require(name.isNotBlank() && amount in 1..Money.MAX_AMOUNT)
         require(direction in listOf("LENT", "BORROWED", "RECEIVED", "REPAID"))
         val canonicalName = name.trim().replace(Regex("\\s+"), " ")
@@ -76,11 +79,27 @@ class FinanceViewModel : ViewModel() {
         val balance = udharBalance(existing)
         if (direction == "RECEIVED") require(balance > 0 && amount <= balance) { "Repayment exceeds the amount owed to you." }
         if (direction == "REPAID") require(balance < 0 && amount <= -balance) { "Repayment exceeds what you owe." }
-        repo.save(FinanceRecord(UUID.randomUUID().toString(), owner, "UDHAR", existing.firstOrNull()?.name ?: canonicalName,
-            amount, direction, note = note.trim(), status = "SAVED"))
+        val id = UUID.randomUUID().toString()
+        val personName = existing.firstOrNull()?.name ?: canonicalName
+        repo.save(FinanceRecord(id, owner, "UDHAR", personName, amount, direction, note = note.trim(), status = "SAVED"))
+        if (accountId != null) {
+            val kind = when (direction) {
+                "LENT" -> com.invatech.pockit.data.repository.MoveKind.LENT
+                "BORROWED" -> com.invatech.pockit.data.repository.MoveKind.BORROWED
+                "RECEIVED" -> com.invatech.pockit.data.repository.MoveKind.SETTLE_RECEIVED
+                else -> com.invatech.pockit.data.repository.MoveKind.SETTLE_PAID
+            }
+            val incoming = direction == "BORROWED" || direction == "RECEIVED"
+            com.invatech.pockit.data.repository.MoneyAccountRepository().recordMove("udhar_$id", kind, accountId,
+                cashPaise = if (incoming) amount else -amount, spendPaise = 0, title = "${kind.label} · $personName")
+        }
         onSaved()
     }
-    fun deleteEntry(record: FinanceRecord) = perform { require(record.owner == owner); repo.status(record, "DELETED") }
+    fun deleteEntry(record: FinanceRecord) = perform {
+        require(record.owner == owner)
+        repo.status(record, "DELETED")
+        if (record.kind == "UDHAR") com.invatech.pockit.data.repository.MoneyAccountRepository().reverseMove("udhar_${record.id}")
+    }
     /**
      * Creates a goal whose amountPaise is the target and whose direction initially stores zero
      * contributed paise.

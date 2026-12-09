@@ -200,7 +200,7 @@ internal fun PersonalFriendDetailScreen(
             if (sorted.isEmpty()) item {
                 com.invatech.pockit.ui.common.design.EmptyState(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                    mascot = com.invatech.pockit.ui.common.mascot.MomoMood.NEUTRAL,
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.THINKING,
                     title = "No entries yet",
                     message = "Record who paid and keep track of what each person owes."
                 )

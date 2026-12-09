@@ -108,6 +108,7 @@ fun SpaceDetailScreen(
     onAddExpense: () -> Unit,
     onOpenMember: (String) -> Unit = {}
 ) {
+    val accountAsk = com.invatech.pockit.ui.accounts.rememberAccountAsk()
     val context = LocalContext.current
     val spaces by viewModel.spaces.collectAsState()
     val space = spaces.firstOrNull { it.id == spaceId }
@@ -119,7 +120,7 @@ fun SpaceDetailScreen(
                 if (loading) com.invatech.pockit.ui.common.design.LoadingState(label = "Loading group")
                 else com.invatech.pockit.ui.common.design.EmptyState(
                     icon = Icons.Outlined.Groups,
-                    mascot = com.invatech.pockit.ui.common.mascot.MomoMood.WORRIED,
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.SAD,
                     title = "Group not available",
                     message = "It may have been deleted, or you're no longer a member.",
                     actionLabel = "Go back",
@@ -336,9 +337,11 @@ fun SpaceDetailScreen(
                                             ) {
                                                 Button(
                                                     onClick = {
-                                                        viewModel.confirmSettlement(space.id, pendingTx.id) { err ->
-                                                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                                        }
+                                                        accountAsk.ask("Where did this money arrive?", incoming = true, onPick = { accountId ->
+                                                            viewModel.confirmSettlement(space.id, pendingTx.id, accountId) { err ->
+                                                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        })
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
                                                         containerColor = PockitColors.primary,
@@ -421,14 +424,15 @@ fun SpaceDetailScreen(
                             settlements = settlements,
                             members = membersById,
                             pendingSettlementKeys = pendingSettlementKeys,
-                            onSettle = { settlement ->
-                                viewModel.settle(space.id, settlement)
-                                Toast.makeText(
-                                    context,
-                                    "Payment marked! Waiting for ${membersById[settlement.toId]?.displayName ?: "receiver"} to confirm.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
+                            onSettle = { settlement -> accountAsk.ask("Which account?", incoming = settlement.fromId != CurrentUserId, onPick = { accountId ->
+                                viewModel.settle(space.id, settlement, accountId) { result ->
+                                    result.onSuccess {
+                                        Toast.makeText(context, "Payment marked! Waiting for ${membersById[settlement.toId]?.displayName ?: "receiver"} to confirm.", Toast.LENGTH_SHORT).show()
+                                    }.onFailure {
+                                        Toast.makeText(context, it.message ?: "Payment request could not be saved.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }) }
                         )
                     }
                 }
@@ -672,16 +676,19 @@ fun SpaceDetailScreen(
                     onClick = {
                         val exp = targetExpense
                         expenseToDelete = null
-                        viewModel.deleteExpense(space.id, exp.id)
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            val result = snackbarHostState.showSnackbar(
-                                message = "\"${exp.title}\" deleted",
-                                actionLabel = "Undo",
-                                duration = SnackbarDuration.Short
-                            )
-                            if (result == SnackbarResult.ActionPerformed) {
-                                viewModel.restoreExpense(space.id, exp)
+                        viewModel.deleteExpense(space.id, exp.id) { outcome ->
+                            outcome.onSuccess {
+                                coroutineScope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "\"${exp.title}\" deleted",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) viewModel.restoreExpense(space.id, exp)
+                                }
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not delete this expense. It has been restored.", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },

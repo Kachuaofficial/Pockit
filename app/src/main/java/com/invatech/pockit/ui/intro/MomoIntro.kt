@@ -2,7 +2,7 @@ package com.invatech.pockit.ui.intro
 
 /*
  * Momo's one-time animated introduction (about 15 s), drawn over the app as a full-screen overlay.
- * Five scenes: drop-in and wake-up, hello with a typewriter bubble, Track/Split/Save cards with
+ * Five scenes: drop-in and wake-up, hello with a typewriter bubble (Suzu pops in to say hi), Track/Split/Save cards with
  * coin bursts, a mini Home preview pointing at "Momo says", and a tap-to-pat finale with confetti
  * and a "Let's go" flight into the Home corner. There is no skip button by design: Back asks for a
  * second press and then closes it, "Let's go" appears on its own if Momo is never tapped, and a
@@ -148,6 +148,7 @@ private fun poseFor(scene: IntroScene): MomoPose = when (scene) {
 
 private val MOMO_SIZE = 200.dp
 private const val HELLO_TEXT = "Hi, I'm Momo! Your money buddy."
+private const val SUZU_HELLO_TEXT = "And I'm Suzu! I keep splits with friends fair."
 private const val TIP_TEXT = "I'll share tips, just tap to explore."
 private const val BACK_HINT = "Press back again to leave Momo's hello"
 
@@ -398,6 +399,18 @@ fun MomoIntro(onStarted: () -> Unit, onFinished: () -> Unit, modifier: Modifier 
                             "I live in your pocket and keep an eye on your money.",
                             style = MaterialTheme.typography.bodyMedium, color = PockitColors.onHeroMuted, textAlign = TextAlign.Center
                         )
+                        Spacer(Modifier.height(PockitSpacing.lg))
+                        // Suzu, Momo's friend, says hi too (friends and groups are her thing).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.invatech.pockit.ui.common.mascot.MascotPopIn(
+                                com.invatech.pockit.ui.common.mascot.MascotCharacter.SUZU,
+                                com.invatech.pockit.ui.common.mascot.MascotMood.WELCOME,
+                                Modifier.size(92.dp),
+                                interactive = false,
+                                delayMillis = if (motion) 1_100L else 0L
+                            )
+                            SpeechBubble(SUZU_HELLO_TEXT, motion, TailSide.START)
+                        }
                     }
                     IntroScene.FEATURES -> Column(
                         Modifier.fillMaxWidth().offset { IntOffset(0, (h * 0.36f).roundToInt()) }.padding(horizontal = PockitSpacing.screen),

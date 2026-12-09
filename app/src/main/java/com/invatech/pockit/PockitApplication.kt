@@ -29,6 +29,7 @@ class PockitApplication : Application() {
         }
         com.invatech.pockit.data.offline.OfflineSyncManager.initialize()
         com.invatech.pockit.ui.common.motion.MotionSettings.refresh(this)
+        com.invatech.pockit.data.accounts.AmountPrivacy.load(this)
         com.invatech.pockit.ui.theme.ThemeSettings.refresh(this)
         com.invatech.pockit.data.notification.UpiNotificationManager.init(this)
         com.invatech.pockit.data.notification.PockitEngagementNotificationManager.init(this)

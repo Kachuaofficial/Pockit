@@ -80,6 +80,7 @@ fun GroupMemberDetailScreen(
     viewModel: SpaceViewModel,
     onBack: () -> Unit
 ) {
+    val accountAsk = com.invatech.pockit.ui.accounts.rememberAccountAsk()
     val context = LocalContext.current
     val spaces by viewModel.spaces.collectAsState()
     val loading by viewModel.isLoading.collectAsState()
@@ -96,7 +97,8 @@ fun GroupMemberDetailScreen(
                     title = "Member not in this group",
                     message = "They may have left or been removed from the group.",
                     actionLabel = "Back to group",
-                    onAction = onBack
+                    onAction = onBack,
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.SAD
                 )
             }
         }
@@ -182,9 +184,13 @@ fun GroupMemberDetailScreen(
                     theyOweAmount = theyOweYou?.amount,
                     pending = youOweThem != null && "${CurrentUserId}_${member.id}" in pendingKeys,
                     onSettle = {
-                        youOweThem?.let {
-                            viewModel.settle(space.id, it)
-                            Toast.makeText(context, "Marked as paid. ${member.name} will confirm.", Toast.LENGTH_SHORT).show()
+                        youOweThem?.let { settlement ->
+                            accountAsk.ask("You're paying ${member.name}. From which account?", incoming = false, onPick = { accountId ->
+                                viewModel.settle(space.id, settlement, accountId) { result ->
+                                    result.onSuccess { Toast.makeText(context, "Marked as paid. ${member.name} will confirm.", Toast.LENGTH_SHORT).show() }
+                                        .onFailure { Toast.makeText(context, it.message ?: "Payment request could not be saved.", Toast.LENGTH_SHORT).show() }
+                                }
+                            })
                         }
                     }
                 )
@@ -214,7 +220,7 @@ fun GroupMemberDetailScreen(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     title = if (filter == MemberHistoryFilter.SETTLEMENTS) "No settlements yet" else "No shared expenses yet",
                     message = "Anything ${member.sentenceName} paid for or shared in this group will show up here.",
-                    mascot = com.invatech.pockit.ui.common.mascot.MomoMood.SLEEPY
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.SLEEPY
                 )
             } else itemsIndexed(visibleHistory, key = { _, expense -> expense.id }) { index, expense ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

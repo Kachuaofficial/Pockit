@@ -216,16 +216,23 @@ private fun MomoSaveCelebration(event: SaveCelebrationEvent, onDone: () -> Unit)
                 }
                 if (confetti != null) drawConfetti(ms - CONFETTI_START_MS, catchPoint, dp, confetti)
             }
-            Momo(
-                modifier = Modifier
-                    .padding(bottom = 6.dp)
-                    .size(112.dp)
-                    .graphicsLayer {
-                        val y = squashY.value
-                        scaleY = y
-                        scaleX = 1f + (1f - y) * 0.7f
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    },
+            val mascotModifier = Modifier
+                .padding(bottom = 6.dp)
+                .graphicsLayer {
+                    val y = squashY.value
+                    scaleY = y
+                    scaleX = 1f + (1f - y) * 0.7f
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                }
+            // Social moments (settle-ups, new groups) belong to Suzu; money moments to Momo.
+            if (event.kind == SaveCelebrationKind.SETTLED || event.kind == SaveCelebrationKind.GROUP_CREATED) Suzu(
+                modifier = mascotModifier.size(126.dp),
+                mood = SuzuMood.HAPPY,
+                celebrateKey = celebrate,
+                interactive = false,
+                contentDescription = ""
+            ) else Momo(
+                modifier = mascotModifier.size(112.dp),
                 mood = MomoMood.HAPPY,
                 celebrateKey = celebrate,
                 interactive = false,

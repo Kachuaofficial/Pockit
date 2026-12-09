@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +67,8 @@ class MomoMomentEvent(
     val title: String,
     val subtitle: String?,
     val mood: MomoMood,
-    val coins: Boolean
+    val coins: Boolean,
+    val suzu: SuzuMood? = null
 )
 
 /** App-wide trigger: `MomoMoments.show("Welcome to Pockit Pro", "Ads are gone for good")`. */
@@ -75,9 +77,9 @@ object MomoMoments {
     val current = state.asStateFlow()
     private var nextId = 0L
 
-    /** [coins] adds the coin rain (money wins); confetti always plays. */
-    fun show(title: String, subtitle: String? = null, mood: MomoMood = MomoMood.EXCITED, coins: Boolean = true) {
-        state.value = MomoMomentEvent(++nextId, title, subtitle, mood, coins)
+    /** [coins] adds the coin rain (money wins); confetti always plays. [suzu] brings Suzu along. */
+    fun show(title: String, subtitle: String? = null, mood: MomoMood = MomoMood.EXCITED, coins: Boolean = true, suzu: SuzuMood? = null) {
+        state.value = MomoMomentEvent(++nextId, title, subtitle, mood, coins, suzu)
     }
 
     fun finished(id: Long) {
@@ -100,6 +102,7 @@ fun MomoMomentHost(suppressed: Boolean = false) {
             subtitle = active.subtitle,
             mood = active.mood,
             coins = active.coins,
+            suzu = active.suzu,
             onFinished = { MomoMoments.finished(active.id) }
         )
     }
@@ -119,6 +122,7 @@ fun MomoMomentScreen(
     subtitle: String? = null,
     mood: MomoMood = MomoMood.EXCITED,
     coins: Boolean = true,
+    suzu: SuzuMood? = null,
     onFinished: () -> Unit
 ) {
     val motion by MotionSettings.enabled.collectAsState()
@@ -218,10 +222,8 @@ fun MomoMomentScreen(
                     drawConfetti(ms - 360f, head, dp, confetti)
                     drawConfetti(ms - 900f, head, dp, confetti)
                 }
-                Momo(
-                    modifier = Modifier
+                val landing = Modifier
                         .padding(bottom = 16.dp)
-                        .size(168.dp)
                         .graphicsLayer {
                             val p = drop.value
                             translationY = -(1f - p) * 260f * density
@@ -230,12 +232,13 @@ fun MomoMomentScreen(
                             scaleY = y
                             scaleX = 1f + (1f - y) * 0.7f
                             transformOrigin = TransformOrigin(0.5f, 1f)
-                        },
-                    mood = mood,
-                    celebrateKey = celebrate,
-                    interactive = false,
-                    contentDescription = ""
-                )
+                        }
+                if (suzu == null) {
+                    Momo(landing.size(168.dp), mood = mood, celebrateKey = celebrate, interactive = false, contentDescription = "")
+                } else Row(landing, verticalAlignment = Alignment.Bottom) {
+                    Momo(Modifier.size(136.dp), mood = mood, celebrateKey = celebrate, interactive = false, contentDescription = "")
+                    Suzu(Modifier.size(152.dp), mood = suzu, celebrateKey = celebrate, interactive = false, contentDescription = "")
+                }
             }
             Spacer(Modifier.height(20.dp))
             Text(

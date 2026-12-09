@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -60,6 +61,39 @@ class FriendsViewModel(
     private val _toastEvent = MutableSharedFlow<String>()
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
 
+    // Personal account side of friend records; kept in the user's own moneyMoves, never in shared docs.
+    private val money by lazy { com.invatech.pockit.data.repository.MoneyAccountRepository() }
+    private val applying = mutableSetOf<String>()
+
+    private suspend fun accountStep(block: suspend () -> Unit) {
+        runCatching { block() }.onFailure { _toastEvent.emit("Saved, but your account wasn't updated: ${it.message ?: "try again"}") }
+    }
+
+    private fun toPaise(amount: Double) = com.invatech.pockit.domain.Money.legacyPaise(kotlin.math.abs(amount))
+
+    init {
+        // Settle-ups wait for the other side: apply when confirmed, drop when rejected.
+        viewModelScope.launch {
+            runCatching {
+                combine(money.observePendingMoveIds(), repository.observeTransactions()) { pending, txs -> pending to txs }
+                    .collect { (pending, txs) ->
+                        txs.forEach { tx ->
+                            val link = "friend_${tx.id}"
+                            if (link !in pending || !applying.add(link)) return@forEach
+                            launch {
+                                when (tx.status) {
+                                    TransactionStatus.CONFIRMED -> accountStep { money.applyMove(link) }
+                                    TransactionStatus.REJECTED -> accountStep { money.reverseMove(link) }
+                                    else -> Unit
+                                }
+                                applying.remove(link)
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
     // Realtime connected friends (Firestore + local)
     val connectedFriends: StateFlow<List<Friend>> = combine(
         repository.observeFriends(), _localFriends
@@ -67,23 +101,26 @@ class FriendsViewModel(
         (remote + local).distinctBy { it.id }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Combined Friends with Balances and Filters
-    val friendsWithBalances: StateFlow<List<FriendWithBalance>> = combine(
+    private val allTransactions = combine(repository.observeTransactions(), _localTransactions) { remote, local ->
+        val remoteIds = remote.map { it.id }.toSet()
+        (remote + local.filterNot { it.id in remoteIds }).distinctBy { it.id }
+    }
+
+    /** Complete balance input for Home/Groups/Net Worth; never filtered by the Friends search UI. */
+    val allFriendsWithBalances: StateFlow<List<FriendWithBalance>> = combine(
         connectedFriends,
-        combine(repository.observeTransactions(), _localTransactions) { remote, local ->
-            val remoteIds = remote.map { it.id }.toSet()
-            val remainingLocal = local.filterNot { it.id in remoteIds }
-            (remote + remainingLocal).distinctBy { it.id }
-        },
-        _searchQuery,
-        _selectedFilter
-    ) { friends, transactions, query, filter ->
-        val list = friends.map { friend ->
+        allTransactions
+    ) { friends, transactions ->
+        friends.map { friend ->
             val friendTxs =
                 transactions.filter { it.friendId == friend.id }.sortedByDescending { it.timestamp }
             FriendWithBalance(friend = friend, transactions = friendTxs)
         }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val friendsWithBalances: StateFlow<List<FriendWithBalance>> = combine(
+        allFriendsWithBalances, _searchQuery, _selectedFilter
+    ) { list, query, filter ->
         list.filter { item ->
             val matchesQuery = query.isBlank() || item.friend.name.contains(
                 query,
@@ -104,12 +141,12 @@ class FriendsViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val totalYoullGet: StateFlow<Double> = friendsWithBalances.combine(_selectedFilter) { list, _ ->
+    val totalYoullGet: StateFlow<Double> = allFriendsWithBalances.map { list ->
         list.map { it.netBalance }.filter { it > 0 }.sum()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val totalYoullGive: StateFlow<Double> =
-        friendsWithBalances.combine(_selectedFilter) { list, _ ->
+        allFriendsWithBalances.map { list ->
             list.map { it.netBalance }.filter { it < 0 }.map { kotlin.math.abs(it) }.sum()
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -176,7 +213,9 @@ class FriendsViewModel(
         direction: ExpenseDirection,
         amount: Double,
         description: String,
-        note: String? = null
+        note: String? = null,
+        /** Account the money left or entered; null leaves your balance unchanged. */
+        accountId: String? = null
     ) {
         viewModelScope.launch {
             val txId = UUID.randomUUID().toString()
@@ -210,6 +249,14 @@ class FriendsViewModel(
             )
             _localTransactions.value =
                 listOf(newTx) + _localTransactions.value.filterNot { it.id == txId }
+            if (accountId != null && direction != ExpenseDirection.SETTLE_UP) accountStep {
+                val friendName = connectedFriends.value.firstOrNull { it.id == friendId }?.name.orEmpty()
+                val gave = direction == ExpenseDirection.GAVE_UDHAR
+                money.recordMove("friend_$txId",
+                    if (gave) com.invatech.pockit.data.repository.MoveKind.LENT else com.invatech.pockit.data.repository.MoveKind.BORROWED,
+                    accountId, cashPaise = if (gave) -toPaise(amount) else toPaise(amount), spendPaise = 0,
+                    title = "${if (gave) "Gave" else "Took"} udhaar · $friendName")
+            }
             _toastEvent.emit("Udhar transaction recorded!")
         }
     }
@@ -219,7 +266,7 @@ class FriendsViewModel(
      * Initiates a two-sided verification request (PENDING). The receiving friend/owner
      * can confirm or reject the settlement to guarantee truth for both sides.
      */
-    fun settleBalance(friendId: String) {
+    fun settleBalance(friendId: String, accountId: String? = null) {
         viewModelScope.launch {
             val friendWithBalance =
                 friendsWithBalances.value.find { it.friend.id == friendId } ?: return@launch
@@ -264,6 +311,14 @@ class FriendsViewModel(
             )
             _localTransactions.value =
                 listOf(settleTx) + _localTransactions.value.filterNot { it.id == txId }
+            if (accountId != null) accountStep {
+                val paid = payerId == myUid
+                // Stored now, applied once the friend confirms (see init).
+                money.recordMove("friend_$txId",
+                    if (paid) com.invatech.pockit.data.repository.MoveKind.SETTLE_PAID else com.invatech.pockit.data.repository.MoveKind.SETTLE_RECEIVED,
+                    accountId, cashPaise = if (paid) -toPaise(absAmount) else toPaise(absAmount), spendPaise = 0,
+                    title = "Settle-up · ${friendWithBalance.friend.name}", applyNow = false)
+            }
             _toastEvent.emit("Settlement requested! Waiting for ${friendWithBalance.friend.name} to confirm.")
         }
     }
@@ -271,11 +326,28 @@ class FriendsViewModel(
     /**
      * Confirm a pending settlement or expense from the other party.
      */
-    fun confirmTransaction(transactionId: String) {
+    fun confirmTransaction(transactionId: String, accountId: String? = null) {
         viewModelScope.launch {
             val result =
                 repository.updateTransactionStatus(transactionId, TransactionStatus.CONFIRMED)
             if (result.isSuccess) {
+                val tx = friendsWithBalances.value.flatMap { it.transactions }.firstOrNull { it.id == transactionId }
+                if (accountId != null && tx != null) accountStep {
+                    // Direction is from the creator's side (the other person here).
+                    val incoming = when (tx.direction) {
+                        ExpenseDirection.SETTLE_UP -> tx.payerId != myUserId
+                        ExpenseDirection.GAVE_UDHAR -> true
+                        ExpenseDirection.TOOK_UDHAR -> false
+                    }
+                    val kind = when {
+                        tx.direction == ExpenseDirection.SETTLE_UP -> if (incoming) com.invatech.pockit.data.repository.MoveKind.SETTLE_RECEIVED else com.invatech.pockit.data.repository.MoveKind.SETTLE_PAID
+                        incoming -> com.invatech.pockit.data.repository.MoveKind.BORROWED
+                        else -> com.invatech.pockit.data.repository.MoveKind.LENT
+                    }
+                    val name = connectedFriends.value.firstOrNull { it.id == tx.friendId }?.name.orEmpty()
+                    money.recordMove("friend_$transactionId", kind, accountId,
+                        cashPaise = if (incoming) toPaise(tx.amount) else -toPaise(tx.amount), spendPaise = 0, title = "${kind.label} · $name")
+                }
                 _localTransactions.value = _localTransactions.value.map {
                     if (it.id == transactionId) it.copy(status = TransactionStatus.CONFIRMED) else it
                 }
@@ -321,7 +393,7 @@ class FriendsViewModel(
 
     fun deleteTransaction(transactionId: String) {
         viewModelScope.launch {
-            repository.deleteExpense(transactionId)
+            if (repository.deleteExpense(transactionId).isSuccess) accountStep { money.reverseMove("friend_$transactionId") }
             _localTransactions.value = _localTransactions.value.filterNot { it.id == transactionId }
         }
     }

@@ -77,6 +77,7 @@ fun FriendsScreen(
     friendsVm: FriendsViewModel = viewModel(),
     onBack: (() -> Unit)? = null
 ) {
+    val accountAsk = com.invatech.pockit.ui.accounts.rememberAccountAsk()
     val financeVm: com.invatech.pockit.ui.finance.FinanceViewModel = viewModel()
     val personalRecords by financeVm.ledger.collectAsState()
     val connectedFriends by friendsVm.friendsWithBalances.collectAsState()
@@ -147,9 +148,25 @@ fun FriendsScreen(
                         expenseDirection = direction
                         showConnectedExpense = true
                     },
-                    onSettleUp = { friendsVm.settleBalance(detail.friend.id) },
+                    onSettleUp = {
+                        // Negative balance: you owe them, so money leaves your account.
+                        val paying = detail.netBalance < 0
+                        accountAsk.ask(if (paying) "Paying ${detail.friend.name}. From which account?" else "${detail.friend.name} is paying you. Into which account?", incoming = !paying) { accountId ->
+                            friendsVm.settleBalance(detail.friend.id, accountId)
+                        }
+                    },
                     onSendReminder = { tone -> friendsVm.sendPaymentReminder(detail.friend.id, detail.netBalance, tone) },
-                    onConfirmTransaction = friendsVm::confirmTransaction,
+                    onConfirmTransaction = { txId ->
+                        val tx = detail.transactions.firstOrNull { it.id == txId }
+                        val incoming = when (tx?.direction) {
+                            ExpenseDirection.SETTLE_UP -> tx.payerId != friendsVm.myUserId
+                            ExpenseDirection.TOOK_UDHAR -> false
+                            else -> true
+                        }
+                        accountAsk.ask(if (incoming) "Where did this money arrive?" else "Which account did it leave?", incoming) { accountId ->
+                            friendsVm.confirmTransaction(txId, accountId)
+                        }
+                    },
                     onRejectTransaction = friendsVm::rejectTransaction,
                     onDeleteTransaction = friendsVm::deleteTransaction,
                     onRemoveFriend = {
@@ -171,7 +188,11 @@ fun FriendsScreen(
                     initialDirection = expenseDirection,
                     onBack = { showConnectedExpense = false },
                     onSave = { direction, amount, description, note ->
-                        friendsVm.addExpense(detail.friend.id, direction, amount, description, note)
+                        if (direction == ExpenseDirection.SETTLE_UP) friendsVm.addExpense(detail.friend.id, direction, amount, description, note)
+                        else accountAsk.ask(if (direction == ExpenseDirection.GAVE_UDHAR) "You gave money. From which account?" else "You got money. Into which account?",
+                            incoming = direction == ExpenseDirection.TOOK_UDHAR) { accountId ->
+                            friendsVm.addExpense(detail.friend.id, direction, amount, description, note, accountId)
+                        }
                     }
                 )
             }
@@ -190,7 +211,10 @@ fun FriendsScreen(
         error = financeVm.error.collectAsState().value,
         onDismiss = { showPersonalEntry = false },
         onSave = { name, amount, direction, note ->
-            financeVm.addUdhar(name, amount, direction, note) { showPersonalEntry = false }
+            val incoming = direction == "BORROWED" || direction == "RECEIVED"
+            accountAsk.ask(if (incoming) "Into which account?" else "From which account?", incoming) { accountId ->
+                financeVm.addUdhar(name, amount, direction, note, accountId) { showPersonalEntry = false }
+            }
         }
     )
     if (showMyQr) MyQrCodeSheet(

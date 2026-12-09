@@ -39,5 +39,7 @@ data class LoanPaymentEntity(
     val paymentType: String,
     val paidAtMillis: Long,
     val linkedTransactionId: String? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val walletSyncRequested: Boolean = false,
+    val walletAccountId: String? = null
 )

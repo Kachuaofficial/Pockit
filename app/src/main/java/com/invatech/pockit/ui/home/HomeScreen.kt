@@ -85,6 +85,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.invatech.pockit.R
 import com.invatech.pockit.data.repository.BudgetRepository
 import com.invatech.pockit.domain.Money
+import com.invatech.pockit.domain.layout.HomeLayout
+import com.invatech.pockit.domain.layout.HomeSection
 import com.invatech.pockit.ui.common.ads.PockitBannerAd
 import com.invatech.pockit.ui.finance.AmountField
 import com.invatech.pockit.ui.finance.ErrorNotice
@@ -153,7 +155,10 @@ fun HomeScreen(
     onCoachAction: (com.invatech.pockit.domain.coach.CoachAction) -> Unit = {},
     onOpenFeature: (String) -> Unit = {},
     billsState: com.invatech.pockit.ui.bills.BillsUiState = com.invatech.pockit.ui.bills.BillsUiState(),
-    onBills: () -> Unit = {}
+    onBills: () -> Unit = {},
+    layout: HomeLayout = HomeLayout.DEFAULT,
+    onAllTools: () -> Unit = {},
+    onCustomizeLayout: () -> Unit = {}
 ) {
     var editBalance by remember { mutableStateOf(false) }
     var balanceInput by remember { mutableStateOf("") }
@@ -187,6 +192,7 @@ fun HomeScreen(
     val monthIncome = remember(monthRows) { Money.sum(monthRows.filter { it.type == WalletTransactionType.INCOME }.map { it.amountPaise }) }
     val monthSpent = remember(monthRows) { Money.sum(monthRows.filter { it.type == WalletTransactionType.EXPENSE }.map { it.amountPaise }) }
     val coach: com.invatech.pockit.ui.coach.CoachViewModel = viewModel(key = "coach_$userId")
+    val accountsVm: com.invatech.pockit.ui.accounts.MoneyAccountsViewModel = viewModel(key = "money_accounts_$userId")
     val coachState by coach.state.collectAsState()
     // Re-run the local coach rules whenever wallet or budget data changes.
     LaunchedEffect(state.transactions, state.balancePaise, budgets) { coach.refresh() }
@@ -225,12 +231,14 @@ fun HomeScreen(
             )
         }
         item {
-            BalanceHeroCard(
+            com.invatech.pockit.ui.accounts.LiquidMoneyCard(
                 balancePaise = state.balancePaise,
                 incomePaise = monthIncome,
                 spentPaise = monthSpent,
                 loading = state.isInitialLoad && state.isLoading,
-                onEditBalance = {
+                transactions = state.transactions,
+                accountsVm = accountsVm,
+                onCorrectTotal = {
                     homeViewModel.clearError()
                     balanceInput = Money.decimal(state.balancePaise)
                     editBalance = true
@@ -240,85 +248,110 @@ fun HomeScreen(
         item {
             HomeQuickActions(onAddExpense = onAddExpense, onAddIncome = onAddIncome)
         }
-        coachState.top?.let { tip ->
-            item(key = "coach") {
-                com.invatech.pockit.ui.coach.CoachHomeCard(
-                    tip = tip,
-                    moreCount = coachState.tips.size - 1,
-                    onOpenCoach = onOpenCoach,
-                    onAction = onCoachAction,
-                    onDismiss = { coach.dismiss(tip) }
-                )
+        // Customize Layout: optional sections follow the account's saved order; hidden ones are
+        // simply not drawn (their data, routes and ViewModels are untouched). Alerts are fixed:
+        // they follow Momo's tip when it leads (today's default order), else sit under Add.
+        val sections = layout.visibleSections
+        val alertsAfterCoach = sections.firstOrNull() == HomeSection.COACH && coachState.top != null
+        fun alerts() {
+            val syncErrors = listOfNotNull(state.errorMessage, budgetSyncError, financeError).distinct()
+            if (syncErrors.isNotEmpty()) item {
+                Column(verticalArrangement = Arrangement.spacedBy(PockitSpacing.sm)) {
+                    syncErrors.forEach { message ->
+                        ErrorState(
+                            message = message,
+                            onRetry = if (!online) null else when (message) {
+                                state.errorMessage -> homeViewModel::loadWallet
+                                financeError -> finance::retrySync
+                                else -> null
+                            }
+                        )
+                    }
+                }
             }
-        }
-        val syncErrors = listOfNotNull(state.errorMessage, budgetSyncError, financeError).distinct()
-        if (syncErrors.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(PockitSpacing.sm)) {
-                syncErrors.forEach { message ->
-                    ErrorState(
-                        message = message,
-                        onRetry = if (!online) null else when (message) {
-                            state.errorMessage -> homeViewModel::loadWallet
-                            financeError -> finance::retrySync
-                            else -> null
-                        }
-                    )
+            if (pending.isNotEmpty() || settlementPendingCount > 0) item {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (pending.isNotEmpty()) PendingActionCard(pending.size, "UPI payment${if (pending.size == 1) "" else "s"} to review", onReview)
+                    if (settlementPendingCount > 0) PendingActionCard(settlementPendingCount, "settlement${if (settlementPendingCount == 1) "" else "s"} pending", onSettlements)
                 }
             }
         }
-        if (pending.isNotEmpty() || settlementPendingCount > 0) item {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pending.isNotEmpty()) PendingActionCard(pending.size, "UPI payment${if (pending.size == 1) "" else "s"} to review", onReview)
-                if (settlementPendingCount > 0) PendingActionCard(settlementPendingCount, "settlement${if (settlementPendingCount == 1) "" else "s"} pending", onSettlements)
+        if (!alertsAfterCoach) alerts()
+        sections.forEachIndexed { position, section ->
+            when (section) {
+                HomeSection.SHORTCUTS -> item(key = "shortcuts") {
+                    com.invatech.pockit.ui.layout.HomeShortcutsSection(
+                        shortcuts = layout.shortcuts,
+                        onOpen = { onOpenFeature(it.route) },
+                        onAllTools = onAllTools,
+                        onEdit = onCustomizeLayout,
+                        modifier = Modifier.animateItem()
+                    )
+                }
+                HomeSection.COACH -> coachState.top?.let { tip ->
+                    item(key = "coach") {
+                        com.invatech.pockit.ui.coach.CoachHomeCard(
+                            tip = tip,
+                            moreCount = coachState.tips.size - 1,
+                            onOpenCoach = onOpenCoach,
+                            onAction = onCoachAction,
+                            onDismiss = { coach.dismiss(tip) }
+                        )
+                    }
+                }
+                HomeSection.NEXT_BILL -> if (billsState.next?.let { it.daysUntil <= 7 } == true) item(key = "next_bill") {
+                    com.invatech.pockit.ui.bills.NextBillHomeCard(billsState, onBills, Modifier.animateItem())
+                }
+                HomeSection.EXPERIENCE -> item(key = "experience") {
+                    com.invatech.pockit.ui.home.components.ExperienceSummaryCard(
+                        state = gamificationState,
+                        onClick = onExperienceClick
+                    )
+                }
+                HomeSection.RECENT -> {
+                    item(key = "recent_header") {
+                        SectionHeader(
+                            title = "Recent transactions",
+                            actionLabel = if (state.transactions.isNotEmpty()) "See all" else null,
+                            onAction = onViewAllTransactions
+                        )
+                    }
+                    if (state.isInitialLoad && state.isLoading) item {
+                        LoadingState(label = "Loading your activity")
+                    } else if (state.transactions.isEmpty()) item {
+                        EmptyState(
+                            icon = Icons.Outlined.AccountBalanceWallet,
+                            mascot = com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY,
+                            suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.WELCOME,
+                            title = "No activity yet",
+                            message = "Add your first expense or income to start seeing where your money goes.",
+                            actionLabel = "Add expense",
+                            onAction = onAddExpense
+                        )
+                    }
+                    val recent = state.transactions.take(4)
+                    itemsIndexed(recent, key = { _, tx -> tx.id }) { index, tx ->
+                        ExpressiveWalletTransactionCard(
+                            transaction = tx,
+                            showDivider = index < recent.lastIndex,
+                            onEdit = { homeViewModel.clearError(); onEditTransaction(tx.id) },
+                            onDelete = { deletingTransaction = tx },
+                            onClick = { homeViewModel.clearError(); onEditTransaction(tx.id) },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+                }
+                HomeSection.BUDGET -> item(key = "budget") {
+                    BudgetStatusBanner(
+                        spentPaise = overallBudget?.spentPaise,
+                        limitPaise = overallBudget?.limitPaise,
+                        remainingPaise = overallBudget?.remainingPaise,
+                        onBudget = onNavigateToBudgets,
+                        onInsights = onReports
+                    )
+                }
             }
-        }
-        if (billsState.next?.let { it.daysUntil <= 7 } == true) item(key = "next_bill") {
-            com.invatech.pockit.ui.bills.NextBillHomeCard(billsState, onBills, Modifier.animateItem())
-        }
-        item {
-            com.invatech.pockit.ui.home.components.ExperienceSummaryCard(
-                state = gamificationState,
-                onClick = onExperienceClick
-            )
-        }
-        item {
-            SectionHeader(
-                title = "Recent transactions",
-                actionLabel = if (state.transactions.isNotEmpty()) "See all" else null,
-                onAction = onViewAllTransactions
-            )
-        }
-        if (state.isInitialLoad && state.isLoading) item {
-            LoadingState(label = "Loading your activity")
-        } else if (state.transactions.isEmpty()) item {
-            EmptyState(
-                icon = Icons.Outlined.AccountBalanceWallet,
-                mascot = com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY,
-                title = "No activity yet",
-                message = "Add your first expense or income to start seeing where your money goes.",
-                actionLabel = "Add expense",
-                onAction = onAddExpense
-            )
-        }
-        val recent = state.transactions.take(4)
-        itemsIndexed(recent, key = { _, tx -> tx.id }) { index, tx ->
-            ExpressiveWalletTransactionCard(
-                transaction = tx,
-                showDivider = index < recent.lastIndex,
-                onEdit = { homeViewModel.clearError(); onEditTransaction(tx.id) },
-                onDelete = { deletingTransaction = tx },
-                onClick = { homeViewModel.clearError(); onEditTransaction(tx.id) },
-                modifier = Modifier.animateItem()
-            )
-        }
-        item {
-            BudgetStatusBanner(
-                spentPaise = overallBudget?.spentPaise,
-                limitPaise = overallBudget?.limitPaise,
-                remainingPaise = overallBudget?.remainingPaise,
-                onBudget = onNavigateToBudgets,
-                onInsights = onReports
-            )
+            if (position == 0 && alertsAfterCoach) alerts()
         }
         item {
             com.invatech.pockit.ui.common.ads.PockitNativeAdCard(
@@ -384,65 +417,6 @@ fun HomeScreen(
                     deletingTransaction = null
                 }, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Cancel") }
             })
-    }
-}
-
-/**
- * Charcoal balance card from the mockup: total balance (paise shown smaller), a tap-to-correct
- * hint, and this month's income and spending with yellow direction arrows.
- */
-@Composable
-private fun BalanceHeroCard(
-    balancePaise: Long,
-    incomePaise: Long,
-    spentPaise: Long,
-    loading: Boolean,
-    onEditBalance: () -> Unit
-) {
-    val onHero = PockitColors.onHero
-    val muted = PockitColors.onHeroMuted
-    val accent = PockitColors.primary
-    com.invatech.pockit.ui.common.design.PockitHeroCard(
-        onClick = onEditBalance
-    ) {
-        Text("TOTAL AVAILABLE BALANCE", color = onHero, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
-        androidx.compose.animation.AnimatedContent(
-            targetState = if (loading) null else balancePaise,
-            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
-            label = "balance_value"
-        ) { value ->
-            val formatted = value?.let(Money::format) ?: "₹—"
-            val whole = formatted.substringBefore('.')
-            val fraction = if (value != null) "." + (formatted.substringAfter('.', "00").padEnd(2, '0')) else ""
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.semantics {
-                    contentDescription = if (value == null) "Balance loading" else "Total balance ${Money.format(value)}"
-                }
-            ) {
-                Text(whole, color = onHero, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(fraction, color = muted, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Recorded in Pockit · Tap to correct", color = muted, style = MaterialTheme.typography.bodySmall)
-            Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = muted)
-        }
-        Row(Modifier.fillMaxWidth().padding(top = PockitSpacing.xs)) {
-            HeroStat(Icons.Outlined.ArrowDownward, "Income", Money.format(incomePaise), accent, onHero, muted, Modifier.weight(1f))
-            HeroStat(Icons.Outlined.ArrowUpward, "Spent this month", Money.format(spentPaise), accent, onHero, muted, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun HeroStat(icon: ImageVector, label: String, value: String, accent: Color, onHero: Color, muted: Color, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, Modifier.size(20.dp), tint = accent)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = muted, style = MaterialTheme.typography.bodySmall)
-            Text(value, color = onHero, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
     }
 }
 

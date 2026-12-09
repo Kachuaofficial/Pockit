@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.invatech.pockit.PockitApplication
 import com.invatech.pockit.data.gamification.GamificationProgress
 import com.invatech.pockit.data.gamification.RewardPlacement
+import com.invatech.pockit.data.gamification.SpinWheel
 import com.invatech.pockit.data.gamification.StoreTheme
 import com.invatech.pockit.data.repository.GamificationRepository
 import com.invatech.pockit.data.repository.SpinCooldownException
@@ -21,7 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** A server-decided spin the wheel must land on. [id] changes per spin so the UI animates once. */
-data class SpinOutcome(val id: Long, val segmentIndex: Int, val reward: Int, val bonus: Boolean)
+/** [segmentIndex] is null when the awarded prize is not on the wheel (backend/app table mismatch). */
+data class SpinOutcome(val id: Long, val segmentIndex: Int?, val reward: Int, val bonus: Boolean)
 
 data class GamificationUiState(
     val progress: GamificationProgress = GamificationProgress(),
@@ -33,9 +35,13 @@ data class GamificationUiState(
     /** True from the spin request until the server answers. */
     val spinning: Boolean = false,
     val spinOutcome: SpinOutcome? = null,
+    /** Balance shown while a spin is in flight; the won coins appear only once the wheel stops. */
+    val coinsHeldForSpin: Long? = null,
     /** Theme currently being unlocked (coins or ad), for per-card progress. */
     val unlockingTheme: StoreTheme? = null
-)
+) {
+    val displayCoins: Long get() = coinsHeldForSpin ?: progress.coins
+}
 
 class GamificationViewModel(
     private val repository: GamificationRepository = GamificationRepository()
@@ -105,7 +111,8 @@ class GamificationViewModel(
         if (_uiState.value.actionInProgress) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
-                actionInProgress = true, spinning = true, errorMessage = null, rewardMessage = null, spinOutcome = null
+                actionInProgress = true, spinning = true, errorMessage = null, rewardMessage = null, spinOutcome = null,
+                coinsHeldForSpin = _uiState.value.displayCoins
             )
             runCatching { repository.spinCoinWheel() }
                 .onSuccess { result ->
@@ -114,22 +121,31 @@ class GamificationViewModel(
                             coins = result.balance,
                             spinNextAtMillis = result.nextSpinAtMillis ?: _uiState.value.progress.spinNextAtMillis
                         ),
-                        spinOutcome = SpinOutcome(System.nanoTime(), result.segmentIndex ?: 0, result.reward, bonus = false)
+                        spinOutcome = SpinOutcome(
+                            System.nanoTime(), SpinWheel.landingIndex(result.segmentIndex, result.reward), result.reward, bonus = false
+                        )
                     )
                 }
                 .onFailure { error ->
                     val progress = (error as? SpinCooldownException)?.let {
                         _uiState.value.progress.copy(spinNextAtMillis = it.nextSpinAtMillis)
                     } ?: _uiState.value.progress
-                    _uiState.value = _uiState.value.copy(progress = progress, errorMessage = friendlyRewardError(error))
+                    _uiState.value = _uiState.value.copy(
+                        progress = progress, errorMessage = friendlyRewardError(error), coinsHeldForSpin = null
+                    )
                 }
             _uiState.value = _uiState.value.copy(actionInProgress = false, spinning = false)
         }
     }
 
+    /** The wheel has stopped on the outcome: reveal the updated balance. */
+    fun onSpinLanded() {
+        _uiState.value = _uiState.value.copy(coinsHeldForSpin = null)
+    }
+
     /** Called once the wheel has stopped and the result dialog is dismissed. */
     fun consumeSpinOutcome() {
-        _uiState.value = _uiState.value.copy(spinOutcome = null)
+        _uiState.value = _uiState.value.copy(spinOutcome = null, coinsHeldForSpin = null)
     }
 
     /**
@@ -161,7 +177,10 @@ class GamificationViewModel(
     /** Claims a completed ad's reward: coins, a bonus spin or a theme, per the session's placement. */
     fun claimCoinAd(sessionId: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true, errorMessage = null)
+            // Freeze the balance until we know whether this was a bonus spin that still has to land.
+            _uiState.value = _uiState.value.copy(
+                actionInProgress = true, errorMessage = null, coinsHeldForSpin = _uiState.value.displayCoins
+            )
             runCatching { repository.claimRewardedCoinSession(sessionId) }
                 .onSuccess { result ->
                     val state = _uiState.value
@@ -174,7 +193,9 @@ class GamificationViewModel(
                     _uiState.value = when {
                         result.segmentIndex != null -> state.copy(
                             progress = progress,
-                            spinOutcome = SpinOutcome(System.nanoTime(), result.segmentIndex, result.reward, bonus = true),
+                            spinOutcome = SpinOutcome(
+                                System.nanoTime(), SpinWheel.landingIndex(result.segmentIndex, result.reward), result.reward, bonus = true
+                            ),
                             rewardMessage = result.remainingToday?.let { "$it bonus spins left today" }
                         )
                         result.widgetUnlocked -> state.copy(
@@ -190,9 +211,16 @@ class GamificationViewModel(
                             rewardMessage = "+${result.reward} Pockit Coins added!" +
                                 result.remainingToday?.let { " · $it ad rewards left today" }.orEmpty()
                         )
-                    }.copy(pendingAdSessionId = null)
+                    }.let { next ->
+                        next.copy(
+                            pendingAdSessionId = null,
+                            coinsHeldForSpin = if (next.spinOutcome != null) next.coinsHeldForSpin else null
+                        )
+                    }
                 }
-                .onFailure { error -> _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error)) }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(errorMessage = friendlyRewardError(error), coinsHeldForSpin = null)
+                }
             _uiState.value = _uiState.value.copy(actionInProgress = false, unlockingTheme = null)
         }
     }

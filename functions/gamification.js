@@ -7,6 +7,7 @@ const {getMessaging} = require("firebase-admin/messaging");
 const crypto = require("node:crypto");
 const {
   dayDistance, unlockedAchievements, SPIN_COOLDOWN_MS, SPIN_SEGMENTS, pickSpinSegment, nextSpinAt, themeUnlockBlocker, THEMES,
+  normalizeLegacyFullAccessProfile,
 } = require("./gamification-policy");
 
 const db = getFirestore();
@@ -17,12 +18,6 @@ const MAX_AD_REWARDS_PER_DAY = 5;
 const MAX_BONUS_SPINS_PER_DAY = 3;
 const AD_PLACEMENTS = new Set(["POCKIT_COINS_200", "BONUS_SPIN", "THEME_UNLOCK", "WIDGET_UNLOCK"]);
 const REMINDER_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-const FULL_ACCESS_EMAILS = new Set(["shivammisra2021@gmail.com"]);
-
-function hasFullAccess(request) {
-  return FULL_ACCESS_EMAILS.has(String(request.auth?.token?.email || "").trim().toLowerCase());
-}
-
 const REMINDER_TEMPLATES = Object.freeze({
   POLITE: (name, amount) => `${name}, a friendly Pockit reminder: ₹${amount} is still pending. Settle whenever convenient.`,
   NUDGE: (name, amount) => `${name}, your ₹${amount} has been missing its way home 😅 Time to settle?`,
@@ -44,7 +39,7 @@ function dayKey(date = new Date()) {
   return `${value.year}-${value.month}-${value.day}`;
 }
 
-async function ensureProfile(uid, fullAccess = false) {
+async function ensureProfile(uid) {
   const ref = db.doc(`users/${uid}/gamification/profile`);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -54,12 +49,14 @@ async function ensureProfile(uid, fullAccess = false) {
       if (snap.get("currentDay") !== today) {
         Object.assign(updates, {currentDay: today, completedMissionIds: [], dailyActionCounts: {}});
       }
-      if (fullAccess) {
+      // Legacy staff/test grant: revoke the override once, on the account's next
+      // authenticated gamification call. Earlier forced balances cannot be
+      // distinguished from earned currency, so reset to the normal new-account baseline.
+      const legacyProfile = normalizeLegacyFullAccessProfile(snap.data());
+      if (legacyProfile) {
         Object.assign(updates, {
-          fullAccess: true,
-          xp: 999999,
-          coins: 999999,
-          unlockedThemes: Object.keys(THEMES),
+          fullAccess: FieldValue.delete(),
+          ...legacyProfile,
         });
       }
       if (Object.keys(updates).length > 0) {
@@ -71,7 +68,6 @@ async function ensureProfile(uid, fullAccess = false) {
       xp: 0, coins: 0, currentStreak: 0, transactionCount: 0,
       goalContributionCount: 0, lastActiveDay: null, currentDay: today,
       completedMissionIds: [], dailyActionCounts: {}, unlockedAchievements: [], createdAt: FieldValue.serverTimestamp(),
-      ...(fullAccess ? {fullAccess: true, xp: 999999, coins: 999999, unlockedThemes: Object.keys(THEMES)} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
   });
@@ -126,7 +122,7 @@ exports.ensureGamificationProfile = onCall(
   {region: REGION, enforceAppCheck: false, maxInstances: 20},
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in again.");
-    await ensureProfile(request.auth.uid, hasFullAccess(request));
+    await ensureProfile(request.auth.uid);
     // The client calibrates its countdown against this clock so device time changes do not matter.
     return {ok: true, serverNowMillis: Date.now()};
   },
@@ -286,18 +282,12 @@ exports.unlockTheme = onCall(
     if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in again.");
     const uid = request.auth.uid;
     const themeId = String(request.data?.themeId || "");
-    const fullAccess = hasFullAccess(request);
-    await ensureProfile(uid, fullAccess);
+    await ensureProfile(uid);
     const profileRef = db.doc(`users/${uid}/gamification/profile`);
     return db.runTransaction(async (tx) => {
       const profile = await tx.get(profileRef);
       const owned = profile.get("unlockedThemes") || [];
       const coins = Number(profile.get("coins") || 0);
-      if (fullAccess && THEMES[themeId] && themeId !== "SUNSHINE") {
-        const unlockedThemes = Object.keys(THEMES);
-        tx.set(profileRef, {fullAccess: true, xp: 999999, coins: 999999, unlockedThemes, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
-        return {themeId, coins: 999999, unlockedThemes};
-      }
       const blocker = themeUnlockBlocker({themeId, method: "COINS", xp: profile.get("xp"), coins, owned});
       if (blocker === "owned") return {themeId, coins, unlockedThemes: owned};
       if (blocker === "coins") throw new HttpsError("failed-precondition", "Not enough coins for this theme.");
@@ -324,7 +314,6 @@ exports.sendPaymentReminder = onCall(
     const friendId = String(request.data?.friendId || "");
     const templateId = String(request.data?.templateId || "POLITE");
     const amountPaise = Number(request.data?.amountPaise || 0);
-    const fullAccess = hasFullAccess(request);
     if (!friendId || friendId === uid || !REMINDER_TEMPLATES[templateId] || !Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
       throw new HttpsError("invalid-argument", "Choose a valid friend, amount and message.");
     }
@@ -343,11 +332,11 @@ exports.sendPaymentReminder = onCall(
     await db.runTransaction(async (tx) => {
       const [profile, cooldown] = await Promise.all([tx.get(profileRef), tx.get(cooldownRef)]);
       const coins = Number(profile.get("coins") || 0);
-      if (!fullAccess && coins < REMINDER_COST) throw new HttpsError("failed-precondition", `You need ${REMINDER_COST} Pockit Coins to send this reminder.`);
+      if (coins < REMINDER_COST) throw new HttpsError("failed-precondition", `You need ${REMINDER_COST} Pockit Coins to send this reminder.`);
       const last = Number(cooldown.get("lastSentAtMillis") || 0);
-      if (!fullAccess && Date.now() - last < REMINDER_COOLDOWN_MS) throw new HttpsError("resource-exhausted", "You can remind this friend again after 6 hours.");
-      tx.set(profileRef, {coins: fullAccess ? 999999 : coins - REMINDER_COST, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
-      if (!fullAccess) tx.set(cooldownRef, {lastSentAtMillis: Date.now(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      if (Date.now() - last < REMINDER_COOLDOWN_MS) throw new HttpsError("resource-exhausted", "You can remind this friend again after 6 hours.");
+      tx.set(profileRef, {coins: coins - REMINDER_COST, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      tx.set(cooldownRef, {lastSentAtMillis: Date.now(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       tx.create(reminderRef, {title: "Payment reminder", body, type: "payment_reminder", read: false, timestamp: Date.now(), targetId: uid});
     });
     const target = await db.doc(`users/${friendId}`).get();
@@ -358,7 +347,7 @@ exports.sendPaymentReminder = onCall(
       data: {type: "payment_reminder", friendId: uid},
       android: {priority: "high", notification: {channelId: "pockit_expenses_channel", sound: "default"}},
     }).catch((error) => console.error("Payment reminder push failed", error));
-    return {ok: true, chargedCoins: fullAccess ? 0 : REMINDER_COST};
+    return {ok: true, chargedCoins: REMINDER_COST};
   },
 );
 

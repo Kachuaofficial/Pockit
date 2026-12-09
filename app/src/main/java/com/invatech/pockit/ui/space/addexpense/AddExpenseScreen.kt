@@ -67,12 +67,15 @@ fun AddExpenseScreen(
     viewModel: SpaceViewModel,
     onBack: () -> Unit
 ) {
+    val accountAsk = com.invatech.pockit.ui.accounts.rememberAccountAsk()
     val spaces by viewModel.spaces.collectAsState()
     val space = spaces.firstOrNull { it.id == spaceId } ?: return
     val members = space.members
 
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     // Enforce that user can only add their own expense
     val paidById = CurrentUserId
     var mode by remember { mutableStateOf(SplitMode.Equal) }
@@ -254,19 +257,30 @@ fun AddExpenseScreen(
             }
         }
 
-        Box(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            saveError?.let { Text(it, color = PockitColors.danger, style = MaterialTheme.typography.bodySmall) }
             PockitPrimaryButton(
-                text = "Save expense",
-                enabled = isValid,
+                text = if (saving) "Saving…" else "Save expense",
+                enabled = isValid && !saving,
                 onClick = {
-                    viewModel.addExpense(
-                        spaceId = space.id,
-                        title = title,
-                        amount = amount,
-                        paidById = paidById,
-                        shares = shares
-                    )
-                    onBack()
+                    saving = true
+                    saveError = null
+                    accountAsk.ask("You paid ₹${com.invatech.pockit.domain.Money.decimal(com.invatech.pockit.domain.Money.legacyPaise(amount))}. From which account?", incoming = false, onPick = { accountId ->
+                        viewModel.addExpense(
+                            spaceId = space.id,
+                            title = title,
+                            amount = amount,
+                            paidById = paidById,
+                            shares = shares,
+                            accountId = accountId,
+                            onComplete = { result ->
+                                result.onSuccess { onBack() }.onFailure {
+                                    saving = false
+                                    saveError = it.message ?: "Expense could not be saved. Your form is still here."
+                                }
+                            }
+                        )
+                    }, onCancel = { saving = false })
                 }
             )
         }

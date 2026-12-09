@@ -58,6 +58,20 @@ class AuthRepository(
                 }
             }.await()
 
+            // Display-only fields live separately so friends never need read access to the
+            // private user document (which also stores email and delivery tokens).
+            // Best effort: display data must never block sign-in (e.g. rules not yet deployed,
+            // offline); it is rewritten on every sign-in.
+            try {
+                firestore.collection("publicProfiles").document(user.uid).set(
+                    mapOf("uid" to user.uid, "name" to (user.displayName ?: ""), "photoUrl" to (user.photoUrl?.toString() ?: "")),
+                    com.google.firebase.firestore.SetOptions.merge()
+                ).await()
+            } catch (exception: Exception) {
+                if (exception is kotlinx.coroutines.CancellationException) throw exception
+                android.util.Log.w("AuthRepository", "Public profile not saved", exception)
+            }
+
 
             Result.success(Unit)
 

@@ -40,6 +40,17 @@ object SpinWheel {
     val segments: List<Int> = listOf(20, 100, 10, 50, 250, 30, 75, 150)
     const val COOLDOWN_MS = 24L * 60L * 60L * 1000L
     const val MAX_BONUS_SPINS_PER_DAY = 3
+
+    /**
+     * Segment the wheel must stop on for a server result. The awarded [reward] is the truth: the
+     * server's index is used only when it shows that same prize, otherwise the first segment with the
+     * awarded value wins (older backends send no index or one from another table). Null when the
+     * prize is not on this wheel at all, so the UI never stops on a different number.
+     */
+    fun landingIndex(segmentIndex: Int?, reward: Int): Int? {
+        if (segmentIndex != null && segments.getOrNull(segmentIndex) == reward) return segmentIndex
+        return segments.indexOf(reward).takeIf { it >= 0 }
+    }
 }
 
 /**

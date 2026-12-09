@@ -28,7 +28,7 @@ fun UserAvatar(userId: String?, name: String, modifier: Modifier = Modifier) {
     var failed by remember(photo) { mutableStateOf(false) }
     DisposableEffect(userId) {
         val listener = userId?.takeIf { it.isNotBlank() }?.let { uid ->
-            FirebaseFirestore.getInstance().collection("users").document(uid).addSnapshotListener { snapshot, _ ->
+            FirebaseFirestore.getInstance().collection("publicProfiles").document(uid).addSnapshotListener { snapshot, _ ->
                 photo = snapshot?.getString("photoUrl")?.takeIf { it.startsWith("https://") }
                     ?: FirebaseAuth.getInstance().currentUser?.takeIf { it.uid == uid }?.photoUrl?.toString()
             }

@@ -264,8 +264,9 @@ object PockitFixedColors {
 }
 
 /**
- * Momo mascot illustration colours (from Shivam's mascot.svg). Fixed art: the mascot keeps its
- * butter-yellow look in light and dark mode and is never recoloured by Store themes.
+ * Momo mascot illustration colours (from Shivam's mascot.svg): Momo's default skin (SUNSHINE
+ * theme). Other Store themes recolour Momo through MascotSkins.forTheme (LocalMascotSkin); coins
+ * and sparkles drawn with these values stay gold in every theme.
  */
 object MomoColors {
     val bodyLight = Color(0xFFFFF4BC)

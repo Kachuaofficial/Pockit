@@ -182,7 +182,12 @@ fun MomoDiscoveryBubble(
         shadowElevation = 10.dp
     ) {
         Row(Modifier.padding(start = PockitSpacing.md, end = PockitSpacing.xs, top = PockitSpacing.md, bottom = PockitSpacing.sm), verticalAlignment = Alignment.Top) {
-            Momo(modifier = Modifier.size(80.dp), mood = MomoMood.EXCITED, celebrateKey = feature.id)
+            // Suzu introduces the social and fun features; Momo the money ones.
+            if (feature in SuzuFeatures) com.invatech.pockit.ui.common.mascot.Suzu(
+                modifier = Modifier.size(88.dp),
+                mood = com.invatech.pockit.ui.common.mascot.SuzuMood.WELCOME,
+                celebrateKey = feature.id
+            ) else Momo(modifier = Modifier.size(80.dp), mood = MomoMood.EXCITED, celebrateKey = feature.id)
             Column(Modifier.weight(1f).padding(start = PockitSpacing.sm, top = PockitSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Did you know?", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = PockitColors.onHeroMuted, fontWeight = FontWeight.SemiBold)
@@ -203,3 +208,10 @@ fun MomoDiscoveryBubble(
         }
     }
 }
+
+private val SuzuFeatures = setOf(
+    com.invatech.pockit.domain.coach.AppFeature.GROUPS,
+    com.invatech.pockit.domain.coach.AppFeature.FRIENDS,
+    com.invatech.pockit.domain.coach.AppFeature.THEMES,
+    com.invatech.pockit.domain.coach.AppFeature.SPIN,
+)

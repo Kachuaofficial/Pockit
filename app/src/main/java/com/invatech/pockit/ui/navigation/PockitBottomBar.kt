@@ -39,12 +39,14 @@ import com.invatech.pockit.ui.theme.PockitColors
 /**
  * Mockup bottom navigation: five equal destinations on a flat surface bar. The active tab gets a
  * yellow pill behind its outlined icon and a bold label; colours are semantic roles only.
+ * [screens] is the account's Customize Layout order (Home first and Profile last are fixed).
  */
 @Composable
 fun PockitBottomBar(
     currentRoute: String?,
     onNavigate: (Screen) -> Unit,
     modifier: Modifier = Modifier,
+    screens: List<Screen> = bottomBarScreens,
 ) {
     val motion by MotionSettings.enabled.collectAsState()
 
@@ -61,7 +63,7 @@ fun PockitBottomBar(
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            bottomBarScreens.forEach { screen ->
+            screens.forEach { screen ->
                 val selected = currentRoute == screen.route
                 val source = remember(screen.route) { MutableInteractionSource() }
                 val pillColor by animateColorAsState(

@@ -88,7 +88,7 @@ fun WealthScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { PageHeading("Accounts & Net Worth", "Know what you own, what you owe, and what is actually safe to spend.", onBack) }
+        item { PageHeading("Accounts & Net Worth", "Know what you own, what you owe, and what is actually safe to spend. Spending accounts are managed by pulling down the Home balance card.", onBack) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SummaryCard("Real net worth", Money.format(summary.netWorthPaise), "Includes Udhaar & Spaces", MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f))
@@ -113,17 +113,18 @@ fun WealthScreen(
         if (!state.loading && state.accounts.isEmpty()) item {
             Text("Add cash, bank, wallet, credit-card or loan balances to unlock your complete money picture.", style = MaterialTheme.typography.bodyMedium)
         }
-        items(state.accounts, key = { it.id }) { account ->
+        items(state.accounts.filterNot { it.archived }, key = { it.id }) { account ->
             Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (account.type.isAsset) Icons.Outlined.AccountBalance else Icons.Outlined.CreditCard, null)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(account.name, fontWeight = FontWeight.Bold)
-                        Text(account.type.label + if (account.reservedPaise > 0) " · ${Money.format(account.reservedPaise)} reserved" else "", style = MaterialTheme.typography.bodySmall)
+                        Text(account.type.label + (if (account.tracked) " · Used for spending" else "") + if (account.reservedPaise > 0) " · ${Money.format(account.reservedPaise)} reserved" else "", style = MaterialTheme.typography.bodySmall)
                     }
                     Text((if (account.type.isAsset) "" else "−") + Money.format(account.balancePaise), fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { vm.delete(account.id) }) { Icon(Icons.Outlined.Delete, "Delete account") }
+                    // Spending accounts are archived from Home > Your money so the total stays correct.
+                    if (!account.tracked) IconButton(onClick = { vm.delete(account.id) }) { Icon(Icons.Outlined.Delete, "Delete account") }
                 }
             }
         }

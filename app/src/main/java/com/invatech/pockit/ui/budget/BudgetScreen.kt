@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -177,7 +178,15 @@ fun BudgetScreen(onBack: () -> Unit) {
                     message = "Set a monthly limit for everything, or for the categories you overspend on. Pockit warns you at 80%.",
                     actionLabel = "Set your first budget",
                     onAction = { error = null; editing = "Overall" },
-                    mascot = MomoMood.HAPPY
+                    mascot = MomoMood.HAPPY,
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.STUDYING
+                )
+            }
+            // First run only (no budget ever set): offer the animated Momo explainer.
+            if (budgets.isEmpty()) item {
+                com.invatech.pockit.ui.common.explainer.FeatureExplainerLink(
+                    com.invatech.pockit.ui.common.explainer.ExplainerTopic.BUDGET,
+                    Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally)
                 )
             } else if (categoryUsages.isNotEmpty()) item { SectionHeader("Categories", Modifier.padding(top = PockitSpacing.xs)) }
             itemsIndexed(categoryUsages, key = { _, it -> it.budget.category }) { index, usage ->

@@ -305,6 +305,11 @@ fun FreshDashboardGreeting(
                 maxLines = 1
             )
         }
+        // Suzu greets you on Home (sleepy late at night); tap her for a tip.
+        val homeMascot = com.invatech.pockit.ui.common.mascot.ScreenMascots.forRoute("home").let {
+            if (hour >= 22 || hour < 6) it.copy(mood = com.invatech.pockit.ui.common.mascot.MascotMood.SLEEPY, line = "Late night? Log today's spends, then sleep well.") else it
+        }
+        com.invatech.pockit.ui.common.mascot.ScreenMascotBadge(homeMascot, size = 46.dp, tipKey = "home")
         com.invatech.pockit.ui.common.design.PockitCircleButton(
             Icons.Outlined.Storefront, "Pockit store", onRewards
         )

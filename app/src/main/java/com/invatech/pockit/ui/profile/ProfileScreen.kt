@@ -67,6 +67,8 @@ fun ProfileScreen(
     onPerks: () -> Unit = {},
     onThemes: () -> Unit = {},
     onMeetMomo: () -> Unit = {},
+    onCustomizeLayout: () -> Unit = {},
+    onAllTools: () -> Unit = {},
     gamificationViewModel: GamificationViewModel = viewModel()
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -145,6 +147,8 @@ fun ProfileScreen(
                 SectionDivider()
                 SettingLink(Icons.Outlined.ColorLens, "Colour themes", "Unlock and apply Store themes", onThemes)
                 SectionDivider()
+                SettingLink(Icons.Outlined.Dashboard, "Customize layout", "Choose your Home sections, shortcuts and tabs", onCustomizeLayout)
+                SectionDivider()
                 SettingToggle(Icons.Outlined.Animation, "Animations", "Turn off motion for a calmer experience and less device work.", motion) {
                     MotionSettings.setEnabled(context, it)
                 }
@@ -153,6 +157,8 @@ fun ProfileScreen(
 
         item {
             ProfileSection("Money tools") {
+                SettingLink(Icons.Outlined.Apps, "All tools", "Every Pockit feature in one place", onAllTools)
+                SectionDivider()
                 SettingLink(Icons.Outlined.PieChart, "Budgets", "Set monthly and category limits", onNavigateToBudgets)
                 SectionDivider()
                 SettingLink(Icons.Outlined.WorkspacePremium, "Pockit Store", "Coins, daily spin and ad-unlocked tools", onPerks)
@@ -248,7 +254,7 @@ fun ProfileScreen(
 
         item {
             ProfileSection("About") {
-                SettingLink(Icons.Outlined.EmojiEmotions, "Meet Momo", "Replay Momo's hello", onMeetMomo)
+                SettingLink(Icons.Outlined.EmojiEmotions, "Meet Momo & Suzu", "Replay the hello from Momo and Suzu", onMeetMomo)
                 SectionDivider()
                 SettingLink(Icons.Outlined.Policy, "Privacy & terms", "How your information is handled", { legal = true })
                 if (context is Activity && consentRequired) {

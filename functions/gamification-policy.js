@@ -22,6 +22,12 @@ function unlockedAchievements({transactionCount, goalContributionCount, streak, 
   return unlocked;
 }
 
+/** One-time normalization for profiles created by the removed full-access override. */
+function normalizeLegacyFullAccessProfile(profile) {
+  if (profile?.fullAccess !== true) return null;
+  return {xp: 0, coins: 0, unlockedThemes: ["SUNSHINE"], widgetUnlocked: false};
+}
+
 const SPIN_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -92,7 +98,7 @@ function themeUnlockBlocker({themeId, method, xp, coins, owned}) {
 }
 
 module.exports = {
-  dayDistance, unlockedAchievements,
+  dayDistance, unlockedAchievements, normalizeLegacyFullAccessProfile,
   SPIN_COOLDOWN_MS, SPIN_SEGMENTS, pickSpinSegment, nextSpinAt,
   levelForXp, THEMES, themeUnlockBlocker,
 };

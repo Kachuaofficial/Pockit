@@ -159,6 +159,17 @@ fun TransactionFormScreen(
     var dateMillis by rememberSaveable {
         mutableStateOf(editing?.createdAt?.toDate()?.time ?: System.currentTimeMillis())
     }
+    // Money account: "" means not chosen yet (filled with the default once accounts load).
+    val accountsVm: com.invatech.pockit.ui.accounts.MoneyAccountsViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val accountsState by accountsVm.state.collectAsState()
+    val amountsHidden by com.invatech.pockit.data.accounts.AmountPrivacy.hidden.collectAsState()
+    var accountChoice by rememberSaveable { mutableStateOf<String?>(if (isEditing) editing?.accountId else "") }
+    LaunchedEffect(accountsState.snapshot) {
+        if (accountChoice == "" && accountsState.snapshot != null) accountChoice = com.invatech.pockit.ui.accounts.defaultAccountId(
+            accountsState.spending, com.invatech.pockit.data.repository.MoneyAccountRepository.lastUsed(selectedType)
+        )
+    }
+    val selectedAccountId = accountChoice?.takeIf { it.isNotEmpty() }
     var showDatePicker by remember { mutableStateOf(false) }
     var attempted by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -168,7 +179,14 @@ fun TransactionFormScreen(
     val scope = rememberCoroutineScope()
     var isScanning by remember { mutableStateOf(false) }
     val rewardVersion by com.invatech.pockit.data.ads.RewardedFeatureAccess.updates.collectAsState()
-    val receiptUnlocked = remember(rewardVersion) {
+    val proState by com.invatech.pockit.data.billing.ProSubscriptionManager.state.collectAsState()
+    val receiptExpiry = com.invatech.pockit.data.ads.RewardedFeatureAccess.expiresAt(com.invatech.pockit.data.ads.RewardedFeature.RECEIPT_SCAN)
+    LaunchedEffect(receiptExpiry) {
+        val wait = receiptExpiry - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        com.invatech.pockit.data.ads.RewardedFeatureAccess.refresh()
+    }
+    val receiptUnlocked = remember(rewardVersion, proState.isPro, receiptExpiry) {
         com.invatech.pockit.data.ads.RewardedFeatureAccess.isUnlocked(com.invatech.pockit.data.ads.RewardedFeature.RECEIPT_SCAN)
     }
     var showScanUnlock by remember { mutableStateOf(false) }
@@ -254,6 +272,26 @@ fun TransactionFormScreen(
                         }
                     )
                     FieldError(amountError)
+                }
+
+                // Editing an entry on an archived account keeps it listed so the choice stays visible.
+                val pickable = accountsState.spending + accountsState.snapshot?.accounts.orEmpty()
+                    .filter { it.archived && it.id == selectedAccountId }
+                if (pickable.isNotEmpty()) {
+                    com.invatech.pockit.ui.accounts.AccountChipsRow(
+                        label = if (isExpense) "Paid from" else "Received in",
+                        accounts = pickable,
+                        selectedId = selectedAccountId,
+                        hidden = amountsHidden,
+                        onSelect = { accountChoice = it }
+                    )
+                    val chosen = pickable.firstOrNull { it.id == selectedAccountId }
+                    val previous = if (editing != null && editing.accountId == chosen?.id)
+                        com.invatech.pockit.domain.accounts.AccountLedger.signed(editing.type, editing.amountPaise) else 0L
+                    if (isExpense && chosen != null && amountPaise > 0 && chosen.balancePaise - previous - amountPaise < 0 && !amountsHidden) Text(
+                        "This takes ${chosen.name} below ₹0. You can still save it.",
+                        style = MaterialTheme.typography.bodySmall, color = PockitColors.warning
+                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(PockitSpacing.xs)) {
@@ -366,9 +404,9 @@ fun TransactionFormScreen(
                         saving = true
                         val trimmed = title.trim()
                         when {
-                            editing != null -> homeViewModel.updateTransaction(editing.id, trimmed, amountPaise, selectedType, selectedCategory.name)
-                            isExpense -> homeViewModel.addExpense(trimmed, amountPaise, selectedCategory.name, dateMillis)
-                            else -> homeViewModel.addIncome(trimmed, amountPaise, selectedCategory.name, dateMillis)
+                            editing != null -> homeViewModel.updateTransaction(editing.id, trimmed, amountPaise, selectedType, selectedCategory.name, selectedAccountId)
+                            isExpense -> homeViewModel.addExpense(trimmed, amountPaise, selectedCategory.name, dateMillis, selectedAccountId)
+                            else -> homeViewModel.addIncome(trimmed, amountPaise, selectedCategory.name, dateMillis, selectedAccountId)
                         }
                     }
                 )

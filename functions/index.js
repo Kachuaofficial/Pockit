@@ -19,6 +19,30 @@ setGlobalOptions({ region: "asia-south2" });
 Object.assign(exports, require("./monetization"));
 Object.assign(exports, require("./gamification"));
 
+// Invite-code lookup and membership mutation run with Admin access so space documents stay
+// unreadable to non-members and clients cannot add themselves by guessing a document ID.
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+exports.joinSpaceByInvite = onCall({ region: "asia-south2", enforceAppCheck: true }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to join a space.");
+  const code = String(request.data?.code || "").trim().toUpperCase();
+  const name = String(request.data?.name || "").trim().slice(0, 60);
+  if (!/^[A-Z0-9]{6,12}$/.test(code) || !name) throw new HttpsError("invalid-argument", "Enter a valid invite code.");
+  const db = getFirestore();
+  const matches = await db.collection("spaces").where("inviteCode", "==", code).limit(1).get();
+  if (matches.empty) throw new HttpsError("not-found", "No space uses that invite code.");
+  const ref = matches.docs[0].ref;
+  return db.runTransaction(async tx => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) throw new HttpsError("not-found", "That space is no longer available.");
+    const members = snapshot.get("members") || [];
+    const memberIds = snapshot.get("memberIds") || [];
+    if (memberIds.includes(request.auth.uid)) return { status: "ALREADY_MEMBER", spaceId: ref.id };
+    if (memberIds.length >= 100) throw new HttpsError("resource-exhausted", "This space has reached its member limit.");
+    tx.update(ref, { memberIds: [...memberIds, request.auth.uid], members: [...members, { id: request.auth.uid, name }] });
+    return { status: "JOINED", spaceId: ref.id };
+  });
+});
+
 /**
  * Triggered whenever a new transaction is created in friend_transactions.
  * Sends a high-priority FCM push notification to the friend receiving or involved in the expense.

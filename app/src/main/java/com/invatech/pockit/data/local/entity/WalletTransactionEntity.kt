@@ -18,7 +18,8 @@ data class WalletTransactionEntity(
     val amountPaise: Long,
     val type: WalletTransactionType,
     val category: String,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val accountId: String? = null
 ) {
     fun toWalletTransaction(): WalletTransaction = WalletTransaction(
         id = id,
@@ -26,7 +27,8 @@ data class WalletTransactionEntity(
         amountPaise = amountPaise,
         type = type,
         category = category,
-        createdAt = Timestamp(Date(createdAtMillis))
+        createdAt = Timestamp(Date(createdAtMillis)),
+        accountId = accountId
     )
 
     companion object {
@@ -36,7 +38,8 @@ data class WalletTransactionEntity(
             amountPaise = tx.amountPaise,
             type = tx.type,
             category = tx.category,
-            createdAtMillis = tx.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+            createdAtMillis = tx.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+            accountId = tx.accountId
         )
     }
 }

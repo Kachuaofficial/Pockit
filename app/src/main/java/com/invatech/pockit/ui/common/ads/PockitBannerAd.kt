@@ -31,7 +31,7 @@ fun PockitBannerAd(
     val online = com.invatech.pockit.ui.common.rememberOnline()
     val ready by AdManager.adsReady.collectAsState()
     val proState by ProSubscriptionManager.state.collectAsState()
-    if (!online || !ready || proState.isPro != false || adUnitId.isBlank()) return
+    if (!online || !ready || !AdConfig.canShowForProState(proState.isPro) || adUnitId.isBlank()) return
     val context = LocalContext.current
     val slots = LocalScreenAdSlots.current ?: rememberScreenAdSlots()
     val configuration = LocalConfiguration.current

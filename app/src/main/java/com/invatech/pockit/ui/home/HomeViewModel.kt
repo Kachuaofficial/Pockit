@@ -29,7 +29,8 @@ data class HomeTransactionUi(
     val amountPaise: Long,
     val type: WalletTransactionType,
     val category: String,
-    val createdAt: Timestamp? = null
+    val createdAt: Timestamp? = null,
+    val accountId: String? = null
 )
 
 class HomeViewModel(
@@ -80,7 +81,8 @@ class HomeViewModel(
                                 amountPaise = transaction.amountPaise,
                                 type = transaction.type,
                                 category = transaction.category,
-                                createdAt = transaction.createdAt
+                                createdAt = transaction.createdAt,
+                                accountId = transaction.accountId
                             )
                         }, isInitialLoad = false
                     )
@@ -112,7 +114,8 @@ class HomeViewModel(
                             amountPaise = transaction.amountPaise,
                             type = transaction.type,
                             category = transaction.category,
-                            createdAt = transaction.createdAt
+                            createdAt = transaction.createdAt,
+                            accountId = transaction.accountId
                         )
                     },
                     isLoading = false,
@@ -131,27 +134,31 @@ class HomeViewModel(
 
     fun addIncome(
         title: String, amountPaise: Long, category: String = "Income",
-        occurredAtMillis: Long = System.currentTimeMillis()
+        occurredAtMillis: Long = System.currentTimeMillis(),
+        accountId: String? = null
     ) {
         addTransaction(
             title = title,
             amountPaise = amountPaise,
             type = WalletTransactionType.INCOME,
             category = category,
-            occurredAtMillis = occurredAtMillis
+            occurredAtMillis = occurredAtMillis,
+            accountId = accountId
         )
     }
 
     fun addExpense(
         title: String, amountPaise: Long, category: String = "Other",
-        occurredAtMillis: Long = System.currentTimeMillis()
+        occurredAtMillis: Long = System.currentTimeMillis(),
+        accountId: String? = null
     ) {
         addTransaction(
             title = title,
             amountPaise = amountPaise,
             type = WalletTransactionType.EXPENSE,
             category = category,
-            occurredAtMillis = occurredAtMillis
+            occurredAtMillis = occurredAtMillis,
+            accountId = accountId
         )
     }
 
@@ -163,7 +170,7 @@ class HomeViewModel(
      */
     private fun addTransaction(
         title: String, amountPaise: Long, type: WalletTransactionType, category: String,
-        occurredAtMillis: Long
+        occurredAtMillis: Long, accountId: String?
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -171,7 +178,7 @@ class HomeViewModel(
             )
 
             try {
-                val fingerprint = "$title|$amountPaise|$type|$category|$occurredAtMillis"
+                val fingerprint = "$title|$amountPaise|$type|$category|$occurredAtMillis|$accountId"
                 val request = pendingAddRequest?.takeIf { it.first == fingerprint }
                     ?: (fingerprint to java.util.UUID.randomUUID()
                         .toString()).also { pendingAddRequest = it }
@@ -181,9 +188,11 @@ class HomeViewModel(
                     type = type,
                     category = category,
                     requestId = request.second,
-                    occurredAtMillis = occurredAtMillis
+                    occurredAtMillis = occurredAtMillis,
+                    accountId = accountId
                 )
                 pendingAddRequest = null
+                com.invatech.pockit.data.repository.MoneyAccountRepository.rememberUsed(type, accountId)
 
                 // Cost-saving: Add to state locally instead of refetching entire Firestore history
                 val newTx = HomeTransactionUi(
@@ -192,7 +201,8 @@ class HomeViewModel(
                     amountPaise = amountPaise,
                     type = type,
                     category = category,
-                    createdAt = Timestamp(java.util.Date(occurredAtMillis))
+                    createdAt = Timestamp(java.util.Date(occurredAtMillis)),
+                    accountId = accountId
                 )
 
                 _uiState.value = _uiState.value.copy(
@@ -278,7 +288,8 @@ class HomeViewModel(
                     amountPaise = transaction.amountPaise,
                     type = transaction.type,
                     category = transaction.category,
-                    createdAt = transaction.createdAt
+                    createdAt = transaction.createdAt,
+                    accountId = transaction.accountId
                 )
                 _uiState.value = _uiState.value.copy(balancePaise = newBalance)
             } catch (e: Exception) {
@@ -300,7 +311,8 @@ class HomeViewModel(
         title: String,
         amountPaise: Long,
         type: WalletTransactionType,
-        category: String
+        category: String,
+        accountId: String?
     ) {
         val previousTransactions = _uiState.value.transactions
         val previousBalance = _uiState.value.balancePaise
@@ -314,7 +326,8 @@ class HomeViewModel(
                         title = title.trim(),
                         amountPaise = amountPaise,
                         type = type,
-                        category = category
+                        category = category,
+                        accountId = accountId
                     )
                 } else tx
             })
@@ -326,7 +339,8 @@ class HomeViewModel(
                     newTitle = title,
                     newAmountPaise = amountPaise,
                     newType = type,
-                    newCategory = category
+                    newCategory = category,
+                    newAccountId = accountId
                 )
                 _uiState.value = _uiState.value.copy(balancePaise = newBalance, isLoading = false)
             } catch (e: Exception) {

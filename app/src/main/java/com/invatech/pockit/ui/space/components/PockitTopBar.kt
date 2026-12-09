@@ -56,6 +56,7 @@ fun PockitTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        com.invatech.pockit.ui.common.mascot.ScreenMascotBadge()
         actions()
     }
 }

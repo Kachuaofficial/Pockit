@@ -273,7 +273,7 @@ fun PreloadPockitNativeAd(placementKey: String) {
     val online = com.invatech.pockit.ui.common.rememberOnline()
     val ready by AdManager.adsReady.collectAsState()
     val proState by com.invatech.pockit.data.billing.ProSubscriptionManager.state.collectAsState()
-    if (!online || !ready || proState.isPro != false || AdConfig.NATIVE_AD_UNIT_ID.isBlank()) return
+    if (!online || !ready || !AdConfig.canShowForProState(proState.isPro) || AdConfig.NATIVE_AD_UNIT_ID.isBlank()) return
     val slots = LocalScreenAdSlots.current ?: rememberScreenAdSlots()
     val slot = slots.native(placementKey, AdConfig.NATIVE_AD_UNIT_ID) ?: return
     LaunchedEffect(slot, slot.generation) { slot.ensureLoaded() }

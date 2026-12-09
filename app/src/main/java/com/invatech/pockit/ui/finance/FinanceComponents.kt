@@ -49,6 +49,7 @@ fun PageHeading(title: String, subtitle: String = "", onBack: (() -> Unit)? = nu
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        com.invatech.pockit.ui.common.mascot.ScreenMascotBadge()
     }
 }
 

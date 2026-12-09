@@ -35,7 +35,7 @@ fun PockitNativeAdCard(
     val online = com.invatech.pockit.ui.common.rememberOnline()
     val ready by AdManager.adsReady.collectAsState()
     val proState by ProSubscriptionManager.state.collectAsState()
-    if (!online || !ready || proState.isPro != false || adUnitId.isBlank()) return
+    if (!online || !ready || !AdConfig.canShowForProState(proState.isPro) || adUnitId.isBlank()) return
     val slots = LocalScreenAdSlots.current ?: rememberScreenAdSlots()
     val slot = slots.native(placementKey, adUnitId) ?: return
     DisposableEffect(slot) {

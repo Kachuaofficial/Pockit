@@ -33,6 +33,26 @@ class LoanRepositoryTest {
         assertEquals(0.6f, summary.repaidFraction, 0.001f)
     }
 
+    @Test
+    fun paymentAllocations_conserveAppliedAmountAndCapPrepayment() {
+        val partial = LoanRepository.allocatePayment(10_000, 500, 700, "PARTIAL")
+        assertEquals(700L, partial.appliedPaise)
+        assertEquals(500L, partial.interestPaise)
+        assertEquals(200L, partial.principalPaise)
+        assertEquals(9_800L, partial.newOutstandingPaise)
+
+        val extra = LoanRepository.allocatePayment(600, 500, 2_000, "EXTRA_PRINCIPAL")
+        assertEquals(600L, extra.appliedPaise)
+        assertEquals(600L, extra.principalPaise)
+        assertEquals(0L, extra.interestPaise)
+        assertEquals(0L, extra.newOutstandingPaise)
+
+        val finalEmi = LoanRepository.allocatePayment(100, 50, 5_000, "FULL")
+        assertEquals(150L, finalEmi.appliedPaise)
+        assertEquals(finalEmi.appliedPaise, finalEmi.principalPaise + finalEmi.interestPaise)
+        assertEquals(0L, finalEmi.newOutstandingPaise)
+    }
+
     private fun loan(id: String, original: Long, outstanding: Long, emi: Long, status: String) = LoanEntity(
         id = id,
         name = "Phone loan",

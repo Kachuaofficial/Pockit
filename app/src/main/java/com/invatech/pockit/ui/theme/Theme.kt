@@ -90,7 +90,8 @@ fun PockitTheme(
             }
         }
     }
-    CompositionLocalProvider(LocalPockitPalette provides palette) {
+    val mascotSkin = remember(storeTheme) { MascotSkins.forTheme(storeTheme) }
+    CompositionLocalProvider(LocalPockitPalette provides palette, LocalMascotSkin provides mascotSkin) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             typography = PockitTypography,

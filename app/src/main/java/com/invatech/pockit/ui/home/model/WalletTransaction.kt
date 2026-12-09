@@ -19,5 +19,7 @@ data class WalletTransaction(
     val amountPaise: Long = 0L,
     val type: WalletTransactionType = WalletTransactionType.EXPENSE,
     val category: String = "Other",
-    val createdAt: Timestamp? = null
+    val createdAt: Timestamp? = null,
+    /** Money account the entry used; null means "Not assigned" (history before accounts, old app versions). */
+    val accountId: String? = null
 )

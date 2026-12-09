@@ -61,7 +61,6 @@ object AdManager {
         privacyChoicesOpen.set(false)
         initialize(context)
     }
-
     fun reportLoadFailure(format: String, error: LoadAdError) {
         Log.w("PockitAds", "$format load failed: code=${error.code}, message=${error.message}, " +
             "responseId=${error.responseInfo?.responseId}")

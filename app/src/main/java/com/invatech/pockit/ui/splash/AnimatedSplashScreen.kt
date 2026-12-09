@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.invatech.pockit.ui.common.loading.ExpressiveLoadingIndicator
 import com.invatech.pockit.ui.common.mascot.Momo
 import com.invatech.pockit.ui.common.mascot.MomoMood
+import com.invatech.pockit.ui.common.mascot.Suzu
+import com.invatech.pockit.ui.common.mascot.SuzuMood
 import com.invatech.pockit.ui.common.motion.MotionSettings
 import com.invatech.pockit.ui.intro.CoinColors
 import com.invatech.pockit.ui.intro.drawCoin
@@ -87,6 +90,7 @@ fun AnimatedSplashScreen(
     val squash = remember { Animatable(1f) }
     val coin = remember { Animatable(if (animate) 0f else 1f) }
     val pop = remember { Animatable(if (animate) 0f else 1f) }
+    val suzuIn = remember { Animatable(if (animate) 0f else 1f) } // Suzu hops in beside Momo
     val letters = remember { List(WORDMARK.length) { Animatable(if (animate) 0f else 1f) } }
     val tagline = remember { Animatable(if (animate) 0f else 1f) }
     val fadeIn = remember { Animatable(if (animate) 1f else 0f) }
@@ -111,6 +115,10 @@ fun AnimatedSplashScreen(
             coin.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
             celebrate++ // Momo jumps and waves as the coin peaks
             pop.animateTo(1f, tween(320))
+        }
+        launch {
+            delay(160)
+            suzuIn.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 320f))
         }
         delay(250)
         letters.forEachIndexed { i, letter ->
@@ -148,7 +156,7 @@ fun AnimatedSplashScreen(
         ) {
             Box(Modifier.size(width = 180.dp, height = 228.dp), contentAlignment = Alignment.BottomCenter) {
                 // Coin pops from behind Momo's head, spins and sparkles at its peak.
-                Canvas(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize().offset(x = MOMO_SHIFT)) {
                     val p = coin.value
                     if (p <= 0f) return@Canvas
                     val r = 17.dp.toPx()
@@ -176,6 +184,7 @@ fun AnimatedSplashScreen(
                 }
                 Momo(
                     modifier = Modifier
+                        .offset(x = MOMO_SHIFT)
                         .size(150.dp)
                         .graphicsLayer {
                             translationY = drop.value * dropPx
@@ -187,6 +196,23 @@ fun AnimatedSplashScreen(
                     mood = mood,
                     celebrateKey = celebrate.takeIf { it > 0 },
                     interactive = false
+                )
+                Suzu(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 46.dp)
+                        .size(104.dp)
+                        .graphicsLayer {
+                            val p = suzuIn.value
+                            alpha = (p * 2f).coerceIn(0f, 1f)
+                            translationX = (1f - p) * 70.dp.toPx()
+                            translationY = -sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 26.dp.toPx()
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        },
+                    mood = SuzuMood.WELCOME,
+                    celebrateKey = celebrate.takeIf { it > 0 },
+                    interactive = false,
+                    contentDescription = "Suzu"
                 )
             }
 
@@ -228,3 +254,6 @@ fun AnimatedSplashScreen(
         }
     }
 }
+
+/** Momo stands a little left so Suzu fits beside him. */
+private val MOMO_SHIFT = (-24).dp

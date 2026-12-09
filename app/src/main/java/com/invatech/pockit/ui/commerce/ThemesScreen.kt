@@ -83,7 +83,8 @@ fun ThemesScreen(
         if (id in owned) {
             unlocking = null
             com.invatech.pockit.ui.common.mascot.MomoMoments.show(
-                "${StoreTheme.fromId(id).title} unlocked!", "It's yours to keep on this account.", coins = false
+                "${StoreTheme.fromId(id).title} unlocked!", "It's yours to keep on this account.", coins = false,
+                suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.CELEBRATING
             )
         }
     }
@@ -195,7 +196,10 @@ private fun ThemePreview(
                 AvailabilityBadge(theme, availability)
             }
             // Mini Home mock rendered with the previewed palette.
-            CompositionLocalProvider(LocalPockitPalette provides palette) {
+            CompositionLocalProvider(
+                LocalPockitPalette provides palette,
+                com.invatech.pockit.ui.theme.LocalMascotSkin provides remember(theme) { com.invatech.pockit.ui.theme.MascotSkins.forTheme(theme.name) }
+            ) {
                 MiniHomePreview()
             }
             when (availability) {
@@ -250,11 +254,17 @@ private fun MiniHomePreview() {
         Modifier.fillMaxWidth().background(p.background, PockitRadius.cardShape).padding(PockitSpacing.md),
         verticalArrangement = Arrangement.spacedBy(PockitSpacing.sm)
     ) {
-        Column(
-            Modifier.fillMaxWidth().background(p.hero, PockitRadius.cardShape).padding(PockitSpacing.md)
+        Row(
+            Modifier.fillMaxWidth().background(p.hero, PockitRadius.cardShape).padding(PockitSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Total balance", style = MaterialTheme.typography.labelMedium, color = p.onHeroMuted)
-            Text(Money.format(4_520_000L), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = p.onHero)
+            Column(Modifier.weight(1f)) {
+                Text("Total balance", style = MaterialTheme.typography.labelMedium, color = p.onHeroMuted)
+                Text(Money.format(4_520_000L), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = p.onHero)
+            }
+            // Momo and Suzu in this theme's colours.
+            com.invatech.pockit.ui.common.mascot.Momo(Modifier.size(44.dp), interactive = false, contentDescription = "")
+            com.invatech.pockit.ui.common.mascot.Suzu(Modifier.size(50.dp), mood = com.invatech.pockit.ui.common.mascot.SuzuMood.WELCOME, interactive = false, contentDescription = "")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(PockitSpacing.sm)) {
             PreviewChip(Icons.Outlined.Remove, "Expense", p.primarySoft, p.onPrimarySoft, Modifier.weight(1f))

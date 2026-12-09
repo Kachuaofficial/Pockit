@@ -1,7 +1,7 @@
 package com.invatech.pockit.data.local.database
 
 /*
- * Room database and DAO access for the main local cache, currently schema version 3.
+ * Room database and DAO access for the main local cache, currently schema version 6.
  * Chooses a UID-derived database filename and preserves the recorded owner of the pre-account-scoped legacy cache.
  */
 
@@ -43,7 +43,7 @@ import com.invatech.pockit.data.local.entity.LoanPaymentEntity
         LoanEntity::class,
         LoanPaymentEntity::class
     ],
-    version = 5,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -79,7 +79,7 @@ abstract class PockitDatabase : RoomDatabase() {
                     PockitDatabase::class.java,
                     name
                 )
-                    .addMigrations(PockitMigrations.FROM_1_TO_2, PockitMigrations.FROM_2_TO_3, PockitMigrations.FROM_3_TO_4, PockitMigrations.FROM_4_TO_5)
+                    .addMigrations(*PockitMigrations.ALL)
                     .build()
                 instances[name] = instance
                 instance

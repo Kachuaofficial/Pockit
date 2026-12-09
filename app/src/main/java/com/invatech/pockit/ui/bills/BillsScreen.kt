@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -48,6 +49,8 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.invatech.pockit.ui.common.ads.NativePlacementPolicy
+import com.invatech.pockit.ui.common.ads.PockitNativeAdCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -197,8 +200,8 @@ fun BillsScreen(
                         if (rows.isEmpty()) return@forEach
                         val headerIndex = index; index += rows.size + 1
                         item(key = "h_$label") { SectionHeader(label, Modifier.padding(top = PockitSpacing.xs).billEntrance(headerIndex, entranceOpen && motion).then(billItemMotion(motion))) }
-                        items(rows, key = { it.id }) { bill ->
-                            val rowIndex = headerIndex + 1 + rows.indexOf(bill)
+                        itemsIndexed(rows, key = { _, bill -> bill.id }) { row, bill ->
+                            val rowIndex = headerIndex + 1 + row
                             SwipeToDeleteContainer(
                                 itemKey = bill.id,
                                 onDelete = { deleting = bill },
@@ -213,6 +216,12 @@ fun BillsScreen(
                                     busy = state.busyId == bill.id,
                                     onClick = { viewModel.clearMessage(); onEdit(bill.id) },
                                     onPay = { viewModel.clearMessage(); paying = bill }
+                                )
+                            }
+                            if (NativePlacementPolicy.afterRow(row, rows.size)) {
+                                PockitNativeAdCard(
+                                    placementKey = "bills.$label.native.$row",
+                                    modifier = Modifier.padding(vertical = 4.dp)
                                 )
                             }
                         }

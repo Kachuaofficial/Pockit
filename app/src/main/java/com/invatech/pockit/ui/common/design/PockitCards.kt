@@ -100,7 +100,10 @@ fun PockitTabHeader(
             )
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = PockitColors.textMuted)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(PockitSpacing.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
+        Row(horizontalArrangement = Arrangement.spacedBy(PockitSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            com.invatech.pockit.ui.common.mascot.ScreenMascotBadge(size = 52.dp)
+            actions()
+        }
     }
 }
 
@@ -337,7 +340,8 @@ fun PockitStatusBanner(
     modifier: Modifier = Modifier,
     tone: PockitTone = PockitTone.Neutral,
     onClick: (() -> Unit)? = null,
-    mascot: com.invatech.pockit.ui.common.mascot.MomoMood? = null
+    mascot: com.invatech.pockit.ui.common.mascot.MomoMood? = null,
+    suzu: com.invatech.pockit.ui.common.mascot.SuzuMood? = null
 ) {
     val source = remember { MutableInteractionSource() }
     val (container, accent) = when (tone) {
@@ -352,10 +356,9 @@ fun PockitStatusBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)
         ) {
-            if (mascot != null) com.invatech.pockit.ui.common.mascot.MomoPopIn(
-                Modifier.size(48.dp),
-                mood = mascot,
-                shiver = mascot == com.invatech.pockit.ui.common.mascot.MomoMood.WORRIED,
+            if (mascot != null || suzu != null) com.invatech.pockit.ui.common.mascot.MascotSlot(
+                mascot, suzu, 48.dp,
+                shiver = mascot == com.invatech.pockit.ui.common.mascot.MomoMood.WORRIED || suzu == com.invatech.pockit.ui.common.mascot.SuzuMood.SAD,
                 interactive = false,
                 contentDescription = ""
             )

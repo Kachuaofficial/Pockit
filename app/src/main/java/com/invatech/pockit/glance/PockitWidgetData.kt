@@ -53,7 +53,9 @@ internal sealed interface WidgetSnapshot {
         val balancePaise: Long,
         val safeTodayPaise: Long,
         val spentTodayPaise: Long,
-        val recent: List<WidgetTransaction>
+        val recent: List<WidgetTransaction>,
+        /** Eye button on the Home card (or the widget-only setting) masks every amount. */
+        val hideAmounts: Boolean = false
     ) : WidgetSnapshot
 }
 
@@ -96,6 +98,7 @@ internal suspend fun loadWidgetSnapshot(context: Context): WidgetSnapshot {
         spentTodayPaise = spentToday,
         recent = rows.take(4).map {
             WidgetTransaction(it.title, it.category, it.amountPaise, it.type == WalletTransactionType.INCOME, it.createdAtMillis)
-        }
+        },
+        hideAmounts = com.invatech.pockit.data.accounts.AmountPrivacy.widgetHidden(context)
     )
 }

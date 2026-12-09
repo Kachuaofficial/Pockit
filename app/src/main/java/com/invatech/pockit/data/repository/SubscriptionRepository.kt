@@ -61,7 +61,7 @@ class SubscriptionRepository(
         return localDao?.getAllSubscriptions() ?: emptyList()
     }
 
-    suspend fun addOrUpdateSubscription(subscription: SubscriptionEntity) {
+    suspend fun addOrUpdateSubscription(subscription: SubscriptionEntity, expected: SubscriptionEntity? = null) {
         com.invatech.pockit.data.network.NetworkMonitor.requireOnline()
         // 1. Instant local Room persistence
 
@@ -83,9 +83,23 @@ class SubscriptionRepository(
                 "createdAtMillis" to subscription.createdAtMillis,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            subscriptionsCollection(uid).document(subscription.id)
-                .set(data, SetOptions.merge())
-                .await()
+            val ref = subscriptionsCollection(uid).document(subscription.id)
+            firestore.runTransaction { tx ->
+                val current = tx.get(ref)
+                if (expected == null) {
+                    check(!current.exists()) { "This bill was created on another device. Refresh and try again." }
+                } else {
+                    check(current.exists() && current.getString("title") == expected.title
+                        && current.getLong("amountPaise") == expected.amountPaise
+                        && current.getString("billingCycle") == expected.billingCycle
+                        && current.getLong("dueDayOfMonth") == expected.dueDayOfMonth.toLong()
+                        && current.getLong("nextDueMillis") == expected.nextDueMillis
+                        && current.getBoolean("isActive") == expected.isActive) {
+                        "This bill changed on another device. Refresh it before saving."
+                    }
+                }
+                tx.set(ref, data, SetOptions.merge())
+            }.await()
             localDao?.insertSubscription(subscription)
         }
     }
@@ -100,7 +114,7 @@ class SubscriptionRepository(
     suspend fun toggleActive(id: String, isActive: Boolean) {
         val existing = localDao?.getSubscriptionById(id) ?: return
         val updated = existing.copy(isActive = isActive)
-        addOrUpdateSubscription(updated)
+        addOrUpdateSubscription(updated, expected = existing)
     }
 
     suspend fun syncFromFirebase() {

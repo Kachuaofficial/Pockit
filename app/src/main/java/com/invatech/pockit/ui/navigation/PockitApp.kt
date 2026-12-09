@@ -10,6 +10,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -103,6 +104,9 @@ fun PockitApp(
     val currentRoute = backStackEntry?.destination?.route
     val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     LaunchedEffect(uid) { com.invatech.pockit.data.billing.ProSubscriptionManager.initialize(context) }
+    // Customize Layout: load this account's layout before the first frame; Home and the tab bar observe it.
+    remember(uid) { com.invatech.pockit.data.layout.HomeLayoutStore.bind(context, uid) }
+    val homeLayout by com.invatech.pockit.data.layout.HomeLayoutStore.layout.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(uid, lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -141,16 +145,18 @@ fun PockitApp(
     val unreadNotificationCount by notificationViewModel.unreadCount.collectAsState()
     val spaces by spaceViewModel.spaces.collectAsState()
     val friends by friendsViewModel.friendsWithBalances.collectAsState()
-    val pendingSettlements = remember(spaces, friends) {
+    val allFriends by friendsViewModel.allFriendsWithBalances.collectAsState()
+    val pendingFriendSettlements = remember(allFriends) { allFriends.sumOf { it.pendingSettlements.size } }
+    val pendingSettlements = remember(spaces, allFriends) {
         spaces.sumOf { space ->
             space.expenses.count { it.isSettlement && !it.isConfirmed }
-        } + friends.sumOf { it.pendingSettlements.size }
+        } + allFriends.sumOf { it.pendingSettlements.size }
     }
-    val smartSettlements = remember(spaces, friends, uid) {
-        com.invatech.pockit.ui.space.util.CrossSpaceSettlementCalculator.calculate(uid, friends, spaces)
+    val smartSettlements = remember(spaces, allFriends, uid) {
+        com.invatech.pockit.ui.space.util.CrossSpaceSettlementCalculator.calculate(uid, allFriends, spaces)
     }
-    val socialNetPaise = remember(spaces, friends, uid) {
-        val friendNet = friends.sumOf { com.invatech.pockit.domain.Money.legacyPaise(it.netBalance) }
+    val socialNetPaise = remember(spaces, allFriends, uid) {
+        val friendNet = allFriends.sumOf { com.invatech.pockit.domain.Money.legacyPaise(it.netBalance) }
         val spaceNet = spaces.sumOf { space ->
             com.invatech.pockit.domain.Money.legacyPaise(
                 com.invatech.pockit.ui.space.util.BalanceCalculator.netBalances(space)[uid] ?: 0.0
@@ -158,8 +164,8 @@ fun PockitApp(
         }
         friendNet + spaceNet
     }
-    val socialPayablesPaise = remember(spaces, friends, uid) {
-        val friendDue = friends.filter { it.netBalance < 0 }.sumOf { com.invatech.pockit.domain.Money.legacyPaise(-it.netBalance) }
+    val socialPayablesPaise = remember(spaces, allFriends, uid) {
+        val friendDue = allFriends.filter { it.netBalance < 0 }.sumOf { com.invatech.pockit.domain.Money.legacyPaise(-it.netBalance) }
         val spaceDue = spaces.sumOf { space ->
             val net = com.invatech.pockit.ui.space.util.BalanceCalculator.netBalances(space)[uid] ?: 0.0
             if (net < 0) com.invatech.pockit.domain.Money.legacyPaise(-net) else 0L
@@ -167,8 +173,8 @@ fun PockitApp(
         friendDue + spaceDue
     }
 
-    val socialReceivablesPaise = remember(spaces, friends, uid) {
-        val friendDue = friends.filter { it.netBalance > 0 }.sumOf { com.invatech.pockit.domain.Money.legacyPaise(it.netBalance) }
+    val socialReceivablesPaise = remember(spaces, allFriends, uid) {
+        val friendDue = allFriends.filter { it.netBalance > 0 }.sumOf { com.invatech.pockit.domain.Money.legacyPaise(it.netBalance) }
         val spaceDue = spaces.sumOf { space ->
             val net = com.invatech.pockit.ui.space.util.BalanceCalculator.netBalances(space)[uid] ?: 0.0
             if (net > 0) com.invatech.pockit.domain.Money.legacyPaise(net) else 0L
@@ -250,9 +256,24 @@ fun PockitApp(
     LaunchedEffect(playIntroAfterLogin) {
         if (playIntroAfterLogin) showIntro = true
     }
+    // One-time "Make Pockit yours" per account, after Momo's intro, on Home, never over a deep link.
+    var showLayoutSetup by rememberSaveable(uid) { mutableStateOf(false) }
+    LaunchedEffect(uid, showIntro, currentRoute) {
+        val offer = com.invatech.pockit.domain.layout.LayoutSetupPolicy.shouldOffer(
+            signedIn = uid.isNotBlank(),
+            alreadyAnswered = com.invatech.pockit.data.layout.HomeLayoutStore.setupAnswered(context, uid),
+            introShowing = showIntro,
+            openedExternally = openedExternally,
+            onHome = currentRoute == Screen.Home.route
+        )
+        if (offer && !showLayoutSetup) {
+            kotlinx.coroutines.delay(if (animations) 450L else 0L)
+            showLayoutSetup = true
+        }
+    }
 
     Scaffold(
-        modifier = if (showIntro) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (showIntro || showLayoutSetup) Modifier.clearAndSetSemantics {} else Modifier,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = {
             androidx.compose.material3.SnackbarHost(snackbarHostState) { data ->
@@ -275,9 +296,15 @@ fun PockitApp(
                         modifier = Modifier.fillMaxWidth(),
                         placementKey = "screen.banner.${currentRoute.orEmpty()}"
                     )
+                    if (currentRoute in bottomBarScreens.map { it.route }) {
+                        androidx.compose.material3.HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = com.invatech.pockit.ui.theme.PockitColors.border
+                        )
+                    }
                 }
                 if (currentRoute in bottomBarScreens.map { it.route }) PockitBottomBar(
-                    currentRoute = currentRoute, onNavigate = { screen ->
+                    currentRoute = currentRoute, screens = com.invatech.pockit.ui.layout.tabBarScreens(homeLayout.tabs), onNavigate = { screen ->
                         navController.navigate(screen.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true
@@ -320,6 +347,9 @@ fun PockitApp(
                                 homeViewModel = homeViewModel,
                                 billsState = billsState,
                                 onBills = { navController.navigate("bills") { launchSingleTop = true } },
+                                layout = homeLayout,
+                                onAllTools = { navController.navigate(com.invatech.pockit.ui.layout.ALL_TOOLS_ROUTE) { launchSingleTop = true } },
+                                onCustomizeLayout = { navController.navigate(com.invatech.pockit.ui.layout.CUSTOMIZE_LAYOUT_ROUTE) { launchSingleTop = true } },
                                 gamificationViewModel = gamificationViewModel,
                                 userId = uid,
                                 userName = accountName,
@@ -343,7 +373,13 @@ fun PockitApp(
                                 onGoals = { navController.navigate("goals") },
                                 onReview = { navController.navigate("upi_review") },
                                 onPlanner = { navController.navigate("planner") },
-                                onSettlements = { navController.navigate("groups") },
+                                onSettlements = {
+                                    if (pendingFriendSettlements > 0) {
+                                        friendsViewModel.setSearchQuery("")
+                                        friendsViewModel.setFilter(com.invatech.pockit.ui.friends.model.FriendsFilter.ALL)
+                                        navController.navigate("friends")
+                                    } else navController.navigate("groups")
+                                },
                                 onMoneyTools = { navController.navigate("money_tools") },
                                 onNavigateToBudgets = {
                                     navController.navigate("budgets")
@@ -352,6 +388,23 @@ fun PockitApp(
                                 onCoachAction = { action -> navController.navigate(coachRoute(action)) { launchSingleTop = true } },
                                 onOpenFeature = { route -> navController.navigate(route) { launchSingleTop = true } })
                         }
+                    }
+                    composable(com.invatech.pockit.ui.layout.CUSTOMIZE_LAYOUT_ROUTE) {
+                        com.invatech.pockit.ui.layout.CustomizeLayoutScreen(
+                            saved = homeLayout,
+                            firstRun = false,
+                            onSave = { layout ->
+                                com.invatech.pockit.data.layout.HomeLayoutStore.save(context, uid, layout)
+                                navController.popBackStack()
+                            },
+                            onClose = { navController.popBackStack() }
+                        )
+                    }
+                    composable(com.invatech.pockit.ui.layout.ALL_TOOLS_ROUTE) {
+                        com.invatech.pockit.ui.layout.AllToolsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpen = { route -> navController.navigate(route) { launchSingleTop = true } }
+                        )
                     }
                     composable("coach") {
                         com.invatech.pockit.ui.coach.CoachScreen(
@@ -696,6 +749,8 @@ fun PockitApp(
                                 onPerks = { navController.navigate("perks") },
                                 onThemes = { navController.navigate("themes") },
                                 onMeetMomo = { showIntro = true },
+                                onCustomizeLayout = { navController.navigate(com.invatech.pockit.ui.layout.CUSTOMIZE_LAYOUT_ROUTE) { launchSingleTop = true } },
+                                onAllTools = { navController.navigate(com.invatech.pockit.ui.layout.ALL_TOOLS_ROUTE) { launchSingleTop = true } },
                                 onSignOut = onSignOut, onNavigateToBudgets = {
                                     navController.navigate("budgets")
                                 })
@@ -711,7 +766,7 @@ fun PockitApp(
     // Occasional Pockit Pro pop-up on Home (frequency rules in ProPaywallPolicy).
     com.invatech.pockit.ui.commerce.ProPaywallHost(
         onHome = currentRoute == Screen.Home.route,
-        suppressed = showIntro,
+        suppressed = showIntro || showLayoutSetup,
         openedExternally = openedExternally
     )
     // Full-screen Momo moment for big wins (Pro purchase, theme unlock); auto-dismisses.
@@ -720,14 +775,41 @@ fun PockitApp(
         onStarted = { introStore.markSeen(); onLoginIntroStarted() },
         onFinished = { showIntro = false }
     )
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showLayoutSetup && !showIntro,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
+            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = .97f),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+    ) {
+        // Surface blocks touches to the app underneath while the setup is open.
+        androidx.compose.material3.Surface(color = com.invatech.pockit.ui.theme.PockitColors.background) {
+            com.invatech.pockit.ui.layout.CustomizeLayoutScreen(
+                saved = homeLayout,
+                firstRun = true,
+                onSave = { layout ->
+                    com.invatech.pockit.data.layout.HomeLayoutStore.save(context, uid, layout)
+                    com.invatech.pockit.data.layout.HomeLayoutStore.answerSetup(context, uid, com.invatech.pockit.data.layout.LayoutSetupAnswer.SAVED)
+                    showLayoutSetup = false
+                    com.invatech.pockit.ui.common.mascot.MomoMoments.show(
+                        "Pockit is yours!", "Change it anytime in Profile", com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY, coins = false,
+                        suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.HAPPY
+                    )
+                },
+                onClose = {
+                    com.invatech.pockit.data.layout.HomeLayoutStore.answerSetup(context, uid, com.invatech.pockit.data.layout.LayoutSetupAnswer.SKIPPED)
+                    showLayoutSetup = false
+                }
+            )
+        }
+    }
 }
 
-/** Persistent banner coverage for browsing screens; entry and purchase flows stay free of banners. */
+/** Banner coverage for browse screens; payment, account-entry, and purchase flows stay clear. */
 private fun shouldShowBannerOnRoute(route: String?): Boolean = route in setOf(
     "home", "coach", "experience", "notifications", "all_transactions", "insights",
     "spin", "themes", "advanced_reports", "goals", "planner", "budgets", "money_tools", "wealth",
     "groups", "friends", "space", "debt", "debt_calendar", "debt_detail/{loanId}",
-    "space_detail/{spaceId}", "space_detail/{spaceId}/member/{memberId}", "profile"
+    "space_detail/{spaceId}", "space_detail/{spaceId}/member/{memberId}", "profile", "bills"
 )
 
 /** Destination for a Smart Coach tip button. */

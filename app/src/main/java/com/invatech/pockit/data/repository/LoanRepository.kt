@@ -22,6 +22,8 @@ data class LoanSummary(
     val debtFreeDateMillis: Long? = null
 )
 
+data class LoanPaymentAllocation(val appliedPaise: Long, val principalPaise: Long, val interestPaise: Long, val newOutstandingPaise: Long)
+
 class LoanRepository {
     private val dao get() = PockitApplication.instance.database.loanDao()
 
@@ -31,6 +33,8 @@ class LoanRepository {
     suspend fun loan(id: String) = dao.getLoan(id)
     suspend fun save(loan: LoanEntity) = dao.upsertLoan(loan)
     suspend fun delete(id: String) = dao.deleteLoan(id)
+    suspend fun paymentsNeedingWalletSync() = dao.paymentsNeedingWalletSync()
+    suspend fun markWalletSynced(paymentId: String) = dao.markWalletSynced(paymentId)
 
     fun summary(loans: List<LoanEntity>): LoanSummary {
         val active = loans.filter { it.status == "ACTIVE" }
@@ -74,27 +78,40 @@ class LoanRepository {
         notes: String,
         paidAtMillis: Long = System.currentTimeMillis(),
         paymentId: String = UUID.randomUUID().toString(),
-        transactionId: String? = null
-    ) {
+        transactionId: String? = null,
+        walletAccountId: String? = null
+    ): Long {
         val loan = dao.getLoan(loanId) ?: error("Loan not found")
         require(amountPaise > 0) { "Enter an amount greater than zero." }
         val monthlyRate = loan.annualInterestRate / 1200.0
-        val interest = when (loan.interestType) {
+        val calculatedInterest = when (loan.interestType) {
             "INTEREST_FREE" -> 0L
             "FLAT" -> (loan.originalAmountPaise * loan.annualInterestRate / 1200.0).roundToLong()
             else -> (loan.outstandingAmountPaise * monthlyRate).roundToLong()
-        }.coerceAtMost(amountPaise)
-        val principal = if (type == "EXTRA_PRINCIPAL" || type == "FORECLOSURE") amountPaise else amountPaise - interest
-        val newOutstanding = max(0, loan.outstandingAmountPaise - principal)
-        val countAsEmi = type in setOf("FULL", "PARTIAL", "LATE") && amountPaise >= loan.monthlyEmiPaise
+        }.coerceAtLeast(0)
+        val allocation = allocatePayment(loan.outstandingAmountPaise, calculatedInterest, amountPaise, type)
+        val countAsEmi = type in setOf("FULL", "PARTIAL", "LATE") && allocation.appliedPaise >= loan.monthlyEmiPaise
         dao.recordPayment(
-            LoanPaymentEntity(paymentId, loanId, amountPaise, min(principal, loan.outstandingAmountPaise), interest, type, paidAtMillis, transactionId, notes),
-            newOutstanding,
+            LoanPaymentEntity(paymentId, loanId, allocation.appliedPaise, allocation.principalPaise, allocation.interestPaise, type, paidAtMillis, transactionId, notes, transactionId != null, walletAccountId),
+            allocation.newOutstandingPaise,
             loan.emisPaid + if (countAsEmi) 1 else 0
         )
+        return allocation.appliedPaise
     }
 
     companion object {
+        fun allocatePayment(outstandingPaise: Long, calculatedInterestPaise: Long, requestedPaise: Long, type: String): LoanPaymentAllocation {
+            require(outstandingPaise >= 0 && calculatedInterestPaise >= 0 && requestedPaise > 0)
+            val principalOnly = type == "EXTRA_PRINCIPAL" || type == "FORECLOSURE"
+            val applied = if (principalOnly) min(requestedPaise, outstandingPaise)
+                else min(requestedPaise, Math.addExact(outstandingPaise, calculatedInterestPaise))
+            require(applied > 0) { "This loan has no remaining balance." }
+            val interest = if (principalOnly) 0L else min(calculatedInterestPaise, applied)
+            val principal = min(outstandingPaise, applied - interest)
+            check(Math.addExact(principal, interest) == applied) { "Payment allocation did not balance." }
+            return LoanPaymentAllocation(applied, principal, interest, outstandingPaise - principal)
+        }
+
         /** Calculates the contractual monthly installment for the selected interest model. */
         fun calculateMonthlyEmi(
             principalPaise: Long,

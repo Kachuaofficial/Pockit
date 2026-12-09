@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -136,6 +136,7 @@ internal fun UnifiedFriendsOverview(
             item { FriendsHero() }
             item { FriendSearch(query, onQueryChange = { query = it }) }
             item { FriendFilters(filter, onSelect = { filter = it }) }
+            item { AddFriendButton(onAddFriend) }
             item { BalanceSummary(totalGet, totalGive) }
             item {
                 Text(
@@ -148,11 +149,16 @@ internal fun UnifiedFriendsOverview(
             if (rows.isEmpty()) {
                 item { EmptyFriends(query, onAddFriend) }
             } else {
-                items(rows, key = { it.key }) { row ->
+                itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
                     UnifiedFriendCard(row, Modifier.animateItem())
+                    if (com.invatech.pockit.ui.common.ads.NativePlacementPolicy.afterRow(index, rows.size)) {
+                        com.invatech.pockit.ui.common.ads.PockitNativeAdCard(
+                            placementKey = "friends.overview.native.$index",
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
                 }
             }
-            item { AddFriendButton(onAddFriend) }
         }
     }
 }
@@ -336,6 +342,11 @@ private fun FriendBalance(balance: Long) {
 private fun EmptyFriends(query: String, onAdd: () -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = PockitColors.surface, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().clickable(onClick = onAdd)) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            com.invatech.pockit.ui.common.mascot.MascotPopIn(
+                com.invatech.pockit.ui.common.mascot.MascotCharacter.SUZU,
+                if (query.isBlank()) com.invatech.pockit.ui.common.mascot.MascotMood.WELCOME else com.invatech.pockit.ui.common.mascot.MascotMood.THINKING,
+                Modifier.size(96.dp)
+            )
             Text(if (query.isBlank()) "No friends yet" else "No matching friends", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text("Add a friend or change your search and filter.", color = PockitColors.textMuted, fontSize = 13.sp)
         }

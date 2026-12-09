@@ -110,7 +110,8 @@ fun GoalsScreen(onBack: () -> Unit, vm: FinanceViewModel = viewModel()) {
                     message = "A laptop, a trip or your next course. Set a target and add money as you save.",
                     actionLabel = "Create a goal",
                     onAction = openAdd,
-                    mascot = MomoMood.HAPPY
+                    mascot = MomoMood.HAPPY,
+                    suzu = com.invatech.pockit.ui.common.mascot.SuzuMood.HAPPY
                 )
             } else {
                 item { GoalsHero(totalSaved, totalTarget, active.size, reached.size) }

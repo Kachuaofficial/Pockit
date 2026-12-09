@@ -36,7 +36,7 @@ fun SpacesEmptyState(modifier: Modifier = Modifier) {
           modifier = Modifier.padding(vertical = 32.dp, horizontal = 24.dp),
           horizontalAlignment = Alignment.CenterHorizontally
       ) {
-        com.invatech.pockit.ui.common.mascot.Momo(Modifier.size(104.dp), mood = com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY)
+        com.invatech.pockit.ui.common.mascot.MascotDuo(momoMood = com.invatech.pockit.ui.common.mascot.MascotMood.HAPPY, suzuMood = com.invatech.pockit.ui.common.mascot.MascotMood.WELCOME, size = 92.dp)
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = "Start something together",

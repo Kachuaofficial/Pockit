@@ -17,8 +17,20 @@ data class WealthAccount(
     val balancePaise: Long,
     /** Portion of a liquid account protected for bills, goals or emergencies. */
     val reservedPaise: Long = 0L,
-    val updatedAtMillis: Long = System.currentTimeMillis()
-)
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    /**
+     * True for a money account used by expenses and income. Its balance is moved only through
+     * MoneyAccountRepository/WalletRepository transactions, which keep wallets/main in step, and
+     * may go negative. Accounts saved before money accounts existed read as false.
+     */
+    val tracked: Boolean = false,
+    /** Soft-deleted money account: hidden from pickers, still resolvable in history. */
+    val archived: Boolean = false,
+    val sortOrder: Int = 0
+) {
+    /** Can be picked for a new expense, income or transfer. */
+    val isSpending: Boolean get() = tracked && !archived && type.isLiquid
+}
 
 data class WealthSummary(
     val assetsPaise: Long,
@@ -31,11 +43,12 @@ data class WealthSummary(
     val safeToSpendPaise: Long
 )
 
-fun wealthSummary(accounts: List<WealthAccount>, socialNetPaise: Long, socialPayablesPaise: Long): WealthSummary {
+fun wealthSummary(allAccounts: List<WealthAccount>, socialNetPaise: Long, socialPayablesPaise: Long): WealthSummary {
+    val accounts = allAccounts.filterNot { it.archived }
     val assets = accounts.filter { it.type.isAsset }.sumOf { it.balancePaise }
     val liabilities = accounts.filterNot { it.type.isAsset }.sumOf { it.balancePaise }
     val liquid = accounts.filter { it.type.isLiquid }.sumOf { it.balancePaise }
-    val reserved = accounts.filter { it.type.isLiquid }.sumOf { it.reservedPaise.coerceAtMost(it.balancePaise) }
+    val reserved = accounts.filter { it.type.isLiquid }.sumOf { it.reservedPaise.coerceAtMost(it.balancePaise.coerceAtLeast(0L)) }
     return WealthSummary(
         assetsPaise = assets,
         liabilitiesPaise = liabilities,

@@ -31,7 +31,10 @@ class WealthRepository(
                         type = type,
                         balancePaise = doc.getLong("balancePaise") ?: 0L,
                         reservedPaise = doc.getLong("reservedPaise") ?: 0L,
-                        updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
+                        updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L,
+                        tracked = doc.getBoolean("tracked") == true,
+                        archived = doc.getBoolean("archived") == true,
+                        sortOrder = (doc.getLong("sortOrder") ?: 0L).toInt()
                     )
                 }.sortedWith(compareBy<WealthAccount> { !it.type.isAsset }.thenBy { it.name })
                 trySend(rows)
@@ -39,8 +42,10 @@ class WealthRepository(
         awaitClose { listener.remove() }
     }
 
+    /** Saves a Net worth account. Money accounts (tracked) change only through MoneyAccountRepository. */
     suspend fun save(account: WealthAccount) {
         NetworkMonitor.requireOnline()
+        require(!account.tracked) { "Use Your money to change a spending account." }
         require(account.name.isNotBlank() && account.balancePaise >= 0 && account.reservedPaise in 0..account.balancePaise)
         val id = account.id.ifBlank { UUID.randomUUID().toString() }
         collection().document(id).set(
@@ -54,8 +59,10 @@ class WealthRepository(
         ).await()
     }
 
+    /** Deletes a Net worth account. Tracked money accounts are archived instead (see MoneyAccountRepository). */
     suspend fun delete(id: String) {
         NetworkMonitor.requireOnline()
+        check(collection().document(id).get().await().getBoolean("tracked") != true) { "Archive spending accounts from Your money instead." }
         collection().document(id).delete().await()
     }
 }

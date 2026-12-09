@@ -33,22 +33,32 @@ data class RewardedUnlockState(
 object RewardedFeatureAccess {
     const val UNLOCK_DURATION_MS = 24L * 60L * 60L * 1000L
     private val changes = MutableStateFlow(0)
+    private val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+    init { auth.addAuthStateListener { changes.value += 1 } }
     val updates = changes.asStateFlow()
     private val prefs get() = PockitApplication.instance.getSharedPreferences("rewarded_feature_access", 0)
+    private fun key(feature: RewardedFeature): String = "${com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: "signed_out"}:${feature.name}"
 
-    fun expiresAt(feature: RewardedFeature): Long = prefs.getLong(feature.name, 0L)
+    fun expiresAt(feature: RewardedFeature): Long = prefs.getLong(key(feature), 0L)
     fun isUnlocked(feature: RewardedFeature, now: Long = System.currentTimeMillis()): Boolean =
         ProSubscriptionManager.state.value.isPro == true || expiresAt(feature) > now
 
     fun unlock(feature: RewardedFeature) {
         val now = System.currentTimeMillis()
         val start = maxOf(now, expiresAt(feature))
-        prefs.edit().putLong(feature.name, start + UNLOCK_DURATION_MS).apply()
+        check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { "Sign in to save this unlock to your account." }
+        prefs.edit().putLong(key(feature), start + UNLOCK_DURATION_MS).apply()
         changes.value += 1
     }
+
+    fun refresh() { changes.value += 1 }
 }
 
-class RewardedFeatureController {
+/**
+ * Plain rewarded video (no coins). Used for 24-hour feature unlocks and, with [availableToPro], the
+ * one-time home-screen widget unlock, whose reward is recorded by the server (WIDGET_UNLOCK receipt).
+ */
+class RewardedFeatureController(private val availableToPro: Boolean = false) {
     private val mutable = MutableStateFlow(RewardedUnlockState())
     val state = mutable.asStateFlow()
     private val main = Handler(Looper.getMainLooper())
@@ -57,7 +67,7 @@ class RewardedFeatureController {
     private var closed = false
 
     fun load() {
-        if (closed || ProSubscriptionManager.state.value.isPro == true || mutable.value.loading || mutable.value.showing || ad != null ||
+        if (closed || (!availableToPro && ProSubscriptionManager.state.value.isPro == true) || mutable.value.loading || mutable.value.showing || ad != null ||
             !AdManager.adsReady.value || !com.invatech.pockit.data.network.NetworkMonitor.online.value) return
         mutable.value = RewardedUnlockState(loading = true)
         RewardedAd.load(
@@ -84,7 +94,13 @@ class RewardedFeatureController {
     }
 
     /** Must be called from a clearly labelled user action that names the feature and 24-hour reward. */
-    fun show(activity: Activity, feature: RewardedFeature) {
+    fun show(activity: Activity, feature: RewardedFeature) = show(activity, "The feature was not unlocked.") {
+        RewardedFeatureAccess.unlock(feature)
+        mutable.value = mutable.value.copy(message = "${feature.title} is active for 24 hours.")
+    }
+
+    /** Shows the video and runs [onEarned] on the main thread once the reward is earned. */
+    fun show(activity: Activity, notUnlockedNote: String = "Nothing was unlocked.", onEarned: () -> Unit) {
         val value = ad ?: run { load(); return }
         if (closed || mutable.value.showing || !AdManager.adsReady.value) return
         if (android.os.SystemClock.elapsedRealtime() - loadedAt >= 45L * 60L * 1000L) {
@@ -103,18 +119,13 @@ class RewardedFeatureController {
             override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
                 main.post {
                     value.destroy(); ad = null
-                    mutable.value = RewardedUnlockState(error = "The video could not open. The feature was not unlocked.")
+                    mutable.value = RewardedUnlockState(error = "The video could not open. $notUnlockedNote")
                     load()
                 }
             }
         }
         ad = null
-        value.show(activity, OnUserEarnedRewardListener {
-            main.post {
-                RewardedFeatureAccess.unlock(feature)
-                mutable.value = mutable.value.copy(message = "${feature.title} is active for 24 hours.")
-            }
-        })
+        value.show(activity, OnUserEarnedRewardListener { main.post(onEarned) })
     }
 
     fun close() {

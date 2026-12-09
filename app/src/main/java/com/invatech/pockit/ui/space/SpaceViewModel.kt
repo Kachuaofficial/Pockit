@@ -33,12 +33,41 @@ class SpaceViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Personal account side of group records (never written into the shared space docs).
+    private val money by lazy { com.invatech.pockit.data.repository.MoneyAccountRepository() }
+    private val _accountMessage = MutableStateFlow<String?>(null)
+    /** Set when a group record saved but its account change didn't (e.g. offline entries pending). */
+    val accountMessage: StateFlow<String?> = _accountMessage.asStateFlow()
+    fun clearAccountMessage() { _accountMessage.value = null }
+    private var pendingMoves: Set<String> = emptySet()
+    private val applying = mutableSetOf<String>()
+    private val reversedMoves = mutableMapOf<String, com.invatech.pockit.data.repository.MoneyMove>()
+
+    private suspend fun accountStep(block: suspend () -> Unit) {
+        runCatching { block() }.onFailure { _accountMessage.value = "Saved in the group, but your account wasn't updated: ${it.message ?: "try again"}" }
+    }
+
     private val expenseJobs = mutableMapOf<String, Job>()
     private val expensesBySpace = mutableMapOf<String, List<SpaceExpense>>()
     private var rawSpacesList: List<Space> = emptyList()
 
     init {
         observeSpaces()
+        viewModelScope.launch {
+            runCatching { money.observePendingMoveIds().collect { pendingMoves = it; applyConfirmedSettlements() } }
+        }
+    }
+
+    /** Settle-ups you sent or received move your account only once they are confirmed. */
+    private fun applyConfirmedSettlements() {
+        if (pendingMoves.isEmpty()) return
+        expensesBySpace.values.flatten().filter { it.isSettlement && it.isConfirmed }.forEach { expense ->
+            val link = "space_${expense.id}"
+            if (link in pendingMoves && applying.add(link)) viewModelScope.launch {
+                accountStep { money.applyMove(link) }
+                applying.remove(link)
+            }
+        }
     }
 
     /**
@@ -87,6 +116,7 @@ class SpaceViewModel(
             val expenses = expensesBySpace[space.id] ?: space.expenses
             space.copy(expenses = expenses)
         }
+        applyConfirmedSettlements()
     }
 
     fun createSpace(
@@ -121,18 +151,50 @@ class SpaceViewModel(
         title: String,
         amount: Double,
         paidById: String,
-        shares: Map<String, Double>
+        shares: Map<String, Double>,
+        /** Account you paid from; null leaves your balance unchanged (the old behaviour). */
+        accountId: String? = null,
+        onComplete: (Result<String>) -> Unit = {}
     ) {
         viewModelScope.launch {
-            repository.addExpense(spaceId, title, amount, paidById, shares)
+            runCatching {
+                val expenseId = repository.addExpense(spaceId, title, amount, paidById, shares)
+                if (accountId != null) accountStep {
+                    // Money that left the account = the whole bill; only your share is spending.
+                    val total = com.invatech.pockit.domain.Money.legacyPaise(amount)
+                    val mine = com.invatech.pockit.domain.Money.legacyPaise(shares[repository.currentUserId] ?: 0.0).coerceIn(0L, total)
+                    val spaceName = rawSpacesList.firstOrNull { it.id == spaceId }?.name.orEmpty()
+                    money.recordMove("space_$expenseId", com.invatech.pockit.data.repository.MoveKind.GROUP_PAID, accountId,
+                        cashPaise = -(total - mine), spendPaise = mine,
+                        title = if (spaceName.isBlank()) title.trim() else "${title.trim()} · $spaceName", category = "Groups")
+                }
+                expenseId
+            }.also(onComplete)
         }
     }
 
-    fun settle(spaceId: String, settlement: Settlement) {
+    fun settle(spaceId: String, settlement: Settlement, accountId: String? = null, onComplete: (Result<Unit>) -> Unit = {}) {
         viewModelScope.launch {
-            // Optimistic, like the wallet form: Firestore's await can wait for sync while offline.
-            com.invatech.pockit.ui.common.mascot.SaveCelebrations.play(com.invatech.pockit.ui.common.mascot.SaveCelebrationKind.SETTLED, 0, label = "Settle-up sent")
-            repository.settle(spaceId, settlement)
+            val id = java.util.UUID.randomUUID().toString()
+            runCatching {
+                repository.settle(spaceId, settlement, id)
+                val me = repository.currentUserId
+                if (accountId != null && (settlement.fromId == me || settlement.toId == me)) accountStep {
+                    val paid = settlement.fromId == me
+                    val amount = com.invatech.pockit.domain.Money.legacyPaise(settlement.amount)
+                    val spaceName = rawSpacesList.firstOrNull { it.id == spaceId }?.name.orEmpty()
+                    // Stored now, applied when the other side confirms the payment.
+                    money.recordMove("space_$id",
+                        if (paid) com.invatech.pockit.data.repository.MoveKind.SETTLE_PAID else com.invatech.pockit.data.repository.MoveKind.SETTLE_RECEIVED,
+                        accountId, cashPaise = if (paid) -amount else amount, spendPaise = 0,
+                        title = "Settle-up · $spaceName", applyNow = false)
+                }
+            }.onSuccess {
+                com.invatech.pockit.ui.common.mascot.SaveCelebrations.play(com.invatech.pockit.ui.common.mascot.SaveCelebrationKind.SETTLED, 0, label = "Settle-up sent")
+                onComplete(Result.success(Unit))
+            }.onFailure { error ->
+                onComplete(Result.failure(error))
+            }
         }
     }
 
@@ -140,7 +202,7 @@ class SpaceViewModel(
      * Marks the receipt confirmed optimistically, then restores the previous history and reports
      * the error if the repository rejects the update.
      */
-    fun confirmSettlement(spaceId: String, expenseId: String, onError: (String) -> Unit = {}) {
+    fun confirmSettlement(spaceId: String, expenseId: String, accountId: String? = null, onError: (String) -> Unit = {}) {
         val currentExpenses = expensesBySpace[spaceId] ?: emptyList()
         expensesBySpace[spaceId] = currentExpenses.map {
             if (it.id == expenseId) it.copy(isConfirmed = true) else it
@@ -149,6 +211,14 @@ class SpaceViewModel(
 
         viewModelScope.launch {
             val result = repository.confirmSettlement(spaceId, expenseId)
+            result.onSuccess {
+                val expense = currentExpenses.firstOrNull { it.id == expenseId }
+                if (accountId != null && expense != null) accountStep {
+                    val spaceName = rawSpacesList.firstOrNull { it.id == spaceId }?.name.orEmpty()
+                    money.recordMove("space_$expenseId", com.invatech.pockit.data.repository.MoveKind.SETTLE_RECEIVED, accountId,
+                        cashPaise = com.invatech.pockit.domain.Money.legacyPaise(expense.amount), spendPaise = 0, title = "Settle-up · $spaceName")
+                }
+            }
             result.onFailure { error ->
                 expensesBySpace[spaceId] = currentExpenses
                 updateMergedSpaces()
@@ -178,7 +248,7 @@ class SpaceViewModel(
     /**
      * Deletes an expense from the space in Firestore with optimistic UI update.
      */
-    fun deleteExpense(spaceId: String, expenseId: String) {
+    fun deleteExpense(spaceId: String, expenseId: String, onComplete: (Result<Unit>) -> Unit = {}) {
         val currentExpenses = expensesBySpace[spaceId] ?: emptyList()
         // Optimistic update for instantaneous 60/120fps UI response
         expensesBySpace[spaceId] = currentExpenses.filter { it.id != expenseId }
@@ -186,11 +256,14 @@ class SpaceViewModel(
 
         viewModelScope.launch {
             try {
-                repository.deleteExpense(spaceId, expenseId)
+                repository.deleteExpense(spaceId, expenseId).getOrThrow()
+                accountStep { money.reverseMove("space_$expenseId")?.let { reversedMoves[expenseId] = it } }
+                onComplete(Result.success(Unit))
             } catch (e: Exception) {
                 // Rollback on failure
                 expensesBySpace[spaceId] = currentExpenses
                 updateMergedSpaces()
+                onComplete(Result.failure(e))
             }
         }
     }
@@ -208,6 +281,12 @@ class SpaceViewModel(
         viewModelScope.launch {
             try {
                 repository.restoreExpense(spaceId, expense)
+                reversedMoves.remove(expense.id)?.let { move ->
+                    accountStep {
+                        money.recordMove("space_${expense.id}", move.kind, move.accountId, move.cashPaise, move.spendPaise,
+                            move.title, move.category, applyNow = move.applied)
+                    }
+                }
             } catch (e: Exception) {
                 // Rollback on failure
                 expensesBySpace[spaceId] = currentExpenses

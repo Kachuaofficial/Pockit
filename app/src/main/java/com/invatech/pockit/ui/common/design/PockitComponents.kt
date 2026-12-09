@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,6 +100,8 @@ fun PockitAppBar(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        // Momo or Suzu lives in every screen header (see ScreenMascots).
+        com.invatech.pockit.ui.common.mascot.ScreenMascotBadge()
         actions()
     }
 }
@@ -190,7 +191,10 @@ fun SectionHeader(
     }
 }
 
-/** Empty state with a themed icon (or Momo when [mascot] is set) and optional primary action. */
+/**
+ * Empty state with a themed icon, or a mascot: Momo for [mascot], Suzu for [suzu], both when both
+ * are set (see MascotSlot), and optional primary action.
+ */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -200,6 +204,7 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     mascot: com.invatech.pockit.ui.common.mascot.MomoMood? = null,
+    suzu: com.invatech.pockit.ui.common.mascot.SuzuMood? = null,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -211,7 +216,7 @@ fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(PockitSpacing.sm)
         ) {
-            if (mascot != null) com.invatech.pockit.ui.common.mascot.MomoPopIn(Modifier.size(96.dp), mood = mascot)
+            if (mascot != null || suzu != null) com.invatech.pockit.ui.common.mascot.MascotSlot(mascot, suzu, 96.dp)
             else PockitIconTile(icon, size = 56.dp)
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = PockitColors.textMuted, textAlign = TextAlign.Center)
@@ -235,7 +240,15 @@ fun ErrorState(message: String, modifier: Modifier = Modifier, onRetry: (() -> U
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PockitSpacing.md)
         ) {
-            Icon(Icons.Outlined.CloudOff, null, tint = PockitColors.danger, modifier = Modifier.size(PockitIconSize.md))
+            // A worried Momo instead of a bare icon; decorative, the message carries the meaning.
+            com.invatech.pockit.ui.common.mascot.MascotPopIn(
+                com.invatech.pockit.ui.common.mascot.MascotCharacter.MOMO,
+                com.invatech.pockit.ui.common.mascot.MascotMood.WORRIED,
+                Modifier.size(40.dp),
+                shiver = true,
+                interactive = false,
+                contentDescription = ""
+            )
             Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = PockitColors.text)
             if (onRetry != null) TextButton(onClick = onRetry, colors = com.invatech.pockit.ui.theme.pockitTextButtonColors()) { Text("Retry", color = PockitColors.danger, fontWeight = FontWeight.Bold) }
         }

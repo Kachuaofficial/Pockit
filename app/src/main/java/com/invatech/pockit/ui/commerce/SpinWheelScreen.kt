@@ -110,13 +110,21 @@ fun SpinWheelScreen(
     // Land on the server-chosen segment with a long ease-out.
     LaunchedEffect(outcome?.id) {
         val target = outcome ?: return@LaunchedEffect
-        if (target.id == landedOutcomeId) return@LaunchedEffect
+        if (target.id == landedOutcomeId) {
+            gamificationViewModel.onSpinLanded()
+            return@LaunchedEffect
+        }
         val jitter = Random.nextFloat() * SEGMENT_SWEEP * 0.5f - SEGMENT_SWEEP * 0.25f
-        val desired = normalize(-(target.segmentIndex * SEGMENT_SWEEP + SEGMENT_SWEEP / 2f) + jitter)
+        // The pointer must show the awarded prize. A prize missing from this wheel (outdated backend)
+        // stops on a divider rather than on a different number.
+        val desired = target.segmentIndex
+            ?.let { normalize(-(it * SEGMENT_SWEEP + SEGMENT_SWEEP / 2f) + jitter) }
+            ?: normalize(-(Random.nextInt(SpinWheel.segments.size) * SEGMENT_SWEEP))
         val delta = normalize(desired - normalize(rotation.value))
         val end = rotation.value + delta + if (motion) 360f * 5 else 0f
         if (motion) rotation.animateTo(end, tween(4_200, easing = SpinEaseOut)) else rotation.snapTo(end)
         landedOutcomeId = target.id
+        gamificationViewModel.onSpinLanded()
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         result = target
     }
@@ -140,7 +148,7 @@ fun SpinWheelScreen(
         title = "Daily Lucky Spin",
         subtitle = "Coins only · one free spin every 24 hours",
         onBack = onBack,
-        actions = { CoinPill(state.progress.coins) }
+        actions = { CoinPill(state.displayCoins) }
     ) {
         when {
             state.loading -> LoadingState(label = "Loading your spin…")
@@ -152,7 +160,29 @@ fun SpinWheelScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(PockitSpacing.xl)
             ) {
-                CoinWheel(rotation = rotation.value, glowing = motion && (busy || freeReady))
+                Box {
+                    CoinWheel(rotation = rotation.value, glowing = motion && (busy || freeReady))
+                    // Momo and Suzu watch from the wheel's empty corners and cheer when it lands.
+                    val cheer = result?.id
+                    com.invatech.pockit.ui.common.mascot.Momo(
+                        Modifier.align(Alignment.BottomStart).size(64.dp),
+                        mood = when {
+                            busy -> com.invatech.pockit.ui.common.mascot.MomoMood.EXCITED
+                            else -> com.invatech.pockit.ui.common.mascot.MomoMood.HAPPY
+                        },
+                        celebrateKey = cheer
+                    )
+                    com.invatech.pockit.ui.common.mascot.Suzu(
+                        Modifier.align(Alignment.BottomEnd).size(72.dp),
+                        mood = when {
+                            busy -> com.invatech.pockit.ui.common.mascot.SuzuMood.SURPRISED
+                            cheer != null -> com.invatech.pockit.ui.common.mascot.SuzuMood.CELEBRATING
+                            remaining > 0 -> com.invatech.pockit.ui.common.mascot.SuzuMood.SLEEPY
+                            else -> com.invatech.pockit.ui.common.mascot.SuzuMood.WELCOME
+                        },
+                        celebrateKey = cheer
+                    )
+                }
 
                 if (!online) ErrorState("You're offline. Connect to spin the wheel.")
                 state.errorMessage?.let { ErrorState(it) }

@@ -28,7 +28,14 @@ import java.util.Calendar
 @Composable
 fun AdvancedReportsScreen(homeViewModel:HomeViewModel=viewModel(),onBack:()->Unit,onPerks:()->Unit) {
     val rewardVersion by RewardedFeatureAccess.updates.collectAsState()
-    val reportsUnlocked = remember(rewardVersion) { RewardedFeatureAccess.isUnlocked(RewardedFeature.ADVANCED_REPORTS) }
+    val pro by com.invatech.pockit.data.billing.ProSubscriptionManager.state.collectAsState()
+    val expiry = RewardedFeatureAccess.expiresAt(RewardedFeature.ADVANCED_REPORTS)
+    LaunchedEffect(expiry) {
+        val wait = expiry - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        RewardedFeatureAccess.refresh()
+    }
+    val reportsUnlocked = remember(rewardVersion, pro.isPro, expiry) { RewardedFeatureAccess.isUnlocked(RewardedFeature.ADVANCED_REPORTS) }
     if(!reportsUnlocked){
         LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
             item{PageHeading("Advanced reports","See the bigger picture.",onBack)}

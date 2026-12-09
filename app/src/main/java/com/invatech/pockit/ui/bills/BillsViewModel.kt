@@ -127,7 +127,7 @@ class BillsViewModel(
                     isActive = isActive,
                     nextDueMillis = BillSchedule.startOfDay(dueMillis)
                 )
-            repository.addOrUpdateSubscription(row)
+            repository.addOrUpdateSubscription(row, expected = existing)
         }.onSuccess { message.value = null; onSaved() }
             .onFailure { message.value = it.message ?: "Could not save the bill." }
         busyId.value = null
@@ -143,7 +143,7 @@ class BillsViewModel(
 
     fun setActive(bill: BillUi, active: Boolean) = viewModelScope.launch {
         busyId.value = bill.id
-        runCatching { repository.addOrUpdateSubscription(bill.entity.copy(isActive = active)) }
+        runCatching { repository.addOrUpdateSubscription(bill.entity.copy(isActive = active), expected = bill.entity) }
             .onFailure { message.value = it.message ?: "Could not update the bill." }
         busyId.value = null
     }
@@ -161,10 +161,12 @@ class BillsViewModel(
                 amountPaise = bill.entity.amountPaise,
                 type = WalletTransactionType.EXPENSE,
                 category = walletCategoryFor(bill.entity.category),
-                requestId = "bill_${bill.id}_${bill.dueMillis}"
+                requestId = "bill_${bill.id}_${bill.dueMillis}",
+                // Paid from the account last used for an expense; a removed one falls back to Not assigned.
+                accountId = com.invatech.pockit.data.repository.MoneyAccountRepository.lastUsed(WalletTransactionType.EXPENSE)
             )
             val next = BillSchedule.advance(bill.dueMillis, bill.cycle, bill.entity.dueDayOfMonth)
-            repository.addOrUpdateSubscription(bill.entity.copy(nextDueMillis = next))
+            repository.addOrUpdateSubscription(bill.entity.copy(nextDueMillis = next), expected = bill.entity)
         }.onSuccess { message.value = null; onPaid() }
             .onFailure { message.value = it.message ?: "Could not mark the bill paid." }
         busyId.value = null

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -363,6 +364,13 @@ fun AllTransactionsScreen(
                             message = if (filtered) "Try another search or clear the filters." else "Your saved expenses and income appear here.",
                             actionLabel = if (filtered) "Clear filters" else null,
                             onAction = if (filtered) ({ query = ""; filter = "All"; category = null }) else null
+                        )
+                    }
+                    // Never-used Transactions (no entry at all, nothing loading): offer the Momo explainer.
+                    if (!state.isLoading && state.transactions.isEmpty()) item {
+                        com.invatech.pockit.ui.common.explainer.FeatureExplainerLink(
+                            com.invatech.pockit.ui.common.explainer.ExplainerTopic.TRACKING,
+                            Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally)
                         )
                     }
                     transactionSections.forEach { section ->

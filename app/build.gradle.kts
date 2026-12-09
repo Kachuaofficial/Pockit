@@ -20,8 +20,8 @@ android {
         applicationId = "com.invatech.pockit"
         minSdk = 24
         targetSdk = 37
-        versionCode = 19
-        versionName = "2.7.3"
+        versionCode = 20
+        versionName = "2.8.0"
 
         testInstrumentationRunner = if (providers.gradleProperty("releaseSmoke").orNull == "true") {
             "com.invatech.pockit.ReleaseSmokeInstrumentation"
@@ -46,7 +46,7 @@ android {
         debug {
             // Use the registered Pockit app in internal/debug builds as well. Developers
             // must register their handset as an AdMob test device to avoid invalid traffic.
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3830730403902244~3227194792"
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         }
         release {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3830730403902244~3227194792"

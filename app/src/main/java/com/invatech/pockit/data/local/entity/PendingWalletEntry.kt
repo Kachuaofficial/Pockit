@@ -12,9 +12,14 @@ data class PendingWalletEntry(
     val amountPaise: Long,
     val type: WalletTransactionType,
     val category: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val accountId: String? = null
 ) {
-    fun cached() = WalletTransactionEntity(id, title, amountPaise, type, category, createdAtMillis)
-    fun payload(): Map<String, Any> = mapOf("id" to id, "title" to title, "amountPaise" to amountPaise,
-        "type" to type.name, "category" to category, "createdAtMillis" to createdAtMillis)
+    fun cached() = WalletTransactionEntity(id, title, amountPaise, type, category, createdAtMillis, accountId)
+    /** accountId is sent only when set, so batches from before money accounts keep their server fingerprint. */
+    fun payload(): Map<String, Any> = buildMap {
+        put("id", id); put("title", title); put("amountPaise", amountPaise)
+        put("type", type.name); put("category", category); put("createdAtMillis", createdAtMillis)
+        accountId?.let { put("accountId", it) }
+    }
 }
