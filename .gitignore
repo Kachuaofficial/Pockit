@@ -41,3 +41,15 @@ __pycache__/
 /marketing/ad_video/previews/
 /marketing/ad_video/*.mp4
 /marketing/ad_video/*_poster.png
+
+# Generated marketing media (rebuild from each ad's src/)
+/marketing/**/*.mp4
+/marketing/**/*.mov
+/marketing/**/*.wav
+/marketing/**/*.mp3
+/marketing/proxy/
+/marketing/*/audio/
+/marketing/*/previews/
+/marketing/*/build/
+/marketing/*/build_log.txt
+/marketing/launch_video/

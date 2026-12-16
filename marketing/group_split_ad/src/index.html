@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Pockit group split ad</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+body{font-family:Inter,'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;color:#23231D;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:#F5F2EA}
+#cam{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:540px 960px}
+.L{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
+.A{position:absolute}
+.ch{position:absolute;left:0;top:0;width:512px;height:512px;transform-origin:256px 470px}
+.ch img{position:absolute;left:0;top:0;width:512px;height:512px;display:none}
+.ch svg{position:absolute;left:0;top:0;width:512px;height:512px;overflow:visible}
+/* receipts / notes */
+.rcpt{position:absolute;width:300px;padding:22px 24px 34px;background:#FFFDF7;border-radius:10px 10px 0 0;box-shadow:0 14px 30px rgba(40,20,10,.25);font-weight:600;transform-origin:150px 100px}
+.rcpt:after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:14px;background:linear-gradient(-45deg,transparent 10px,#FFFDF7 0) 0 0/20px 14px repeat-x,linear-gradient(45deg,transparent 10px,#FFFDF7 0) 0 0/20px 14px repeat-x}
+.rcpt .t{font-size:24px;color:#6B6A60;letter-spacing:.5px}
+.rcpt .a{font-size:52px;font-weight:800;margin-top:4px}
+.rcpt .p{font-size:22px;color:#6B6A60;margin-top:6px}
+.stamp{position:absolute;right:-26px;top:58px;padding:6px 16px;border:5px solid #B4483B;color:#B4483B;border-radius:12px;font-size:30px;font-weight:900;transform:rotate(-14deg);background:rgba(255,255,255,.6)}
+.note{position:absolute;width:190px;height:170px;padding:18px;font:600 28px 'Ink Free','Segoe Print',cursive;color:#3a2f2a;box-shadow:0 10px 18px rgba(0,0,0,.35);transform-origin:95px 10px}
+/* chat */
+.bub{position:absolute;max-width:400px;padding:16px 22px;border-radius:26px;font-size:30px;font-weight:500;line-height:1.25;box-shadow:0 4px 10px rgba(0,0,0,.18);white-space:nowrap}
+.bub .n{display:block;font-size:20px;font-weight:700;margin-bottom:2px}
+/* phone + app */
+#phone{position:absolute;left:170px;top:66px;width:740px;height:1300px;border-radius:92px;background:#1D1D19;box-shadow:0 40px 80px rgba(35,35,29,.35),inset 0 0 0 3px #3a3a33;transform-origin:540px 700px}
+#screen{position:absolute;left:18px;top:18px;width:704px;height:1264px;border-radius:76px;overflow:hidden;background:#F5F2EA}
+#scr{position:absolute;left:0;top:0;width:352px;height:632px;transform:scale(2);transform-origin:0 0}
+.pg{position:absolute;left:0;top:0;width:352px;height:632px;background:#F5F2EA;overflow:hidden}
+.sb{position:absolute;left:0;top:0;width:352px;height:24px;font-size:10px;font-weight:600;padding:9px 0 0 26px;color:#23231D}
+.sb:after{content:"";position:absolute;left:162px;top:8px;width:28px;height:9px;border-radius:6px;background:#111}
+.ap{position:absolute}
+.cd{position:absolute;left:16px;width:320px;border-radius:22px}
+.mut{color:#6B6A60}
+.icn{display:inline-block;vertical-align:middle}
+.circ{position:absolute;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+.av{position:absolute;width:26px;height:26px;border-radius:50%;border:2px solid #fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;color:#23231D}
+.pill{position:absolute;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.ripple{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(35,35,29,.25);pointer-events:none}
+.exp{position:absolute;left:16px;width:320px;height:70px;background:#fff;border-radius:20px;border:1px solid #ECE7DC}
+.exp .ic{position:absolute;left:12px;top:12px;width:46px;height:46px;border-radius:14px;font-size:24px;display:flex;align-items:center;justify-content:center}
+.exp .ti{position:absolute;left:70px;top:14px;font-size:15px;font-weight:600}
+.exp .pb{position:absolute;left:70px;top:38px;font-size:11px;color:#6B6A60;padding:1px 5px;margin-left:-5px;border-radius:6px}
+.exp .am{position:absolute;right:12px;top:12px;font-size:15px;font-weight:700;background:#F8EBC8;color:#8a5a12;padding:4px 10px;border-radius:12px}
+.exp .yo{position:absolute;right:14px;top:44px;font-size:10px;color:#B4483B;font-weight:600}
+.key{position:absolute;width:104px;height:40px;border-radius:12px;background:#fff;font-size:18px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sres{position:absolute;left:14px;width:324px;height:78px;background:#fff;border-radius:18px}
+.sres .ic{position:absolute;left:12px;top:11px;width:56px;height:56px;border-radius:15px}
+.bar{position:absolute;height:9px;border-radius:5px;background:#D9DBE2}
+/* fx */
+#fx{pointer-events:none}
+#cap{position:absolute;left:0;width:1080px;display:flex;justify-content:center;z-index:30}
+#capIn{max-width:900px;padding:18px 34px 20px;border-radius:30px;background:rgba(28,22,26,.78);color:#fff;font-size:46px;font-weight:700;line-height:1.2;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#capIn .who{display:block;font-size:22px;letter-spacing:2px;font-weight:800;margin-bottom:4px}
+.big{font-weight:900;color:#F2CF57;-webkit-text-stroke:10px #23231D;paint-order:stroke fill;text-align:center;letter-spacing:-1px}
+</style></head>
+<body>
+<div id="stage">
+<div id="cam">
+
+<!-- ================= S1 chai stall: background ================= -->
+<div class="L" id="bg1">
+<svg width="1080" height="1920" class="A" style="left:0;top:0">
+  <defs>
+    <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFC98F"/><stop offset=".45" stop-color="#FFE3B8"/><stop offset="1" stop-color="#F7EBD3"/></linearGradient>
+    <radialGradient id="sun1"><stop stop-color="#FFF6D2"/><stop offset=".35" stop-color="#FFE59A" stop-opacity=".9"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7A4A2E"/><stop offset="1" stop-color="#5E3621"/></linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#sky1)"/>
+  <circle id="sun1c" cx="840" cy="300" r="300" fill="url(#sun1)"/>
+  <g id="city1" fill="#E3BFA6" opacity=".85">
+    <rect x="-20" y="520" width="200" height="800"/><rect x="160" y="420" width="170" height="900"/><rect x="310" y="600" width="150" height="700"/>
+    <rect x="640" y="460" width="190" height="860"/><rect x="810" y="560" width="160" height="760"/><rect x="950" y="380" width="160" height="940"/>
+  </g>
+  <g fill="#F6E2CF" opacity=".9">
+    <rect x="20" y="560" width="30" height="40"/><rect x="80" y="560" width="30" height="40"/><rect x="20" y="640" width="30" height="40"/><rect x="190" y="460" width="30" height="40"/><rect x="250" y="460" width="30" height="40"/><rect x="190" y="540" width="30" height="40"/><rect x="680" y="500" width="30" height="40"/><rect x="740" y="500" width="30" height="40"/><rect x="990" y="420" width="30" height="40"/><rect x="1040" y="420" width="30" height="40"/><rect x="990" y="500" width="30" height="40"/>
+  </g>
+  <!-- stall back wall -->
+  <rect x="70" y="420" width="940" height="1000" fill="url(#wood)"/>
+  <g stroke="#4B2A19" stroke-width="4" opacity=".5"><line x1="70" y1="560" x2="1010" y2="560"/><line x1="70" y1="720" x2="1010" y2="720"/><line x1="70" y1="880" x2="1010" y2="880"/><line x1="70" y1="1040" x2="1010" y2="1040"/></g>
+  <!-- shelf with jars -->
+  <rect x="140" y="760" width="800" height="18" rx="6" fill="#3E2416"/>
+  <g>
+    <rect x="170" y="670" width="70" height="90" rx="14" fill="#F2CF57" opacity=".9"/><rect x="260" y="690" width="60" height="70" rx="12" fill="#E8875B"/>
+    <rect x="340" y="660" width="70" height="100" rx="14" fill="#F5E6C8"/><rect x="680" y="680" width="66" height="80" rx="12" fill="#D9A441"/>
+    <rect x="770" y="665" width="70" height="95" rx="14" fill="#F2CF57" opacity=".8"/><rect x="860" y="690" width="56" height="70" rx="12" fill="#B4483B"/>
+  </g>
+  <!-- sign board -->
+  <g id="sign1"><rect x="380" y="470" width="320" height="150" rx="26" fill="#F2CF57" stroke="#23231D" stroke-width="8"/>
+  <text x="540" y="568" text-anchor="middle" font-size="84" font-weight="900" fill="#23231D" font-family="Nirmala UI,Segoe UI">चाय</text></g>
+  <!-- string lights -->
+  <path d="M70 440 Q 540 560 1010 440" fill="none" stroke="#3E2416" stroke-width="4"/>
+  <g id="bulbs1"></g>
+  <!-- awning -->
+  <g id="awn1"></g>
+</svg>
+</div>
+
+<!-- ================= S2 Goa beach: background ================= -->
+<div class="L" id="bg2">
+<svg width="1080" height="1920" class="A" style="left:0;top:0">
+  <defs>
+    <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5E8FD0"/><stop offset=".45" stop-color="#F4A98A"/><stop offset=".62" stop-color="#FFD39A"/></linearGradient>
+    <radialGradient id="sun2"><stop stop-color="#FFF7D6"/><stop offset=".3" stop-color="#FFE08A"/><stop offset=".55" stop-color="#FFC56E" stop-opacity=".6"/><stop offset="1" stop-color="#FFB060" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sea2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3F86B0"/><stop offset="1" stop-color="#86CFCB"/></linearGradient>
+    <linearGradient id="sand2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#F6DDAE"/><stop offset="1" stop-color="#E9C48A"/></linearGradient>
+  </defs>
+  <rect width="1080" height="1300" fill="url(#sky2)"/>
+  <g id="sunG2"><circle cx="540" cy="0" r="380" fill="url(#sun2)"/><circle cx="540" cy="0" r="120" fill="#FFE9A8"/></g>
+  <g id="clouds2" fill="#FFF3E6" opacity=".75">
+    <ellipse cx="200" cy="420" rx="150" ry="40"/><ellipse cx="270" cy="395" rx="90" ry="45"/>
+    <ellipse cx="860" cy="300" rx="170" ry="38"/><ellipse cx="800" cy="280" rx="90" ry="40"/>
+  </g>
+  <g id="birds2" fill="none" stroke="#5A3B4A" stroke-width="5" stroke-linecap="round"></g>
+  <rect y="1040" width="1080" height="360" fill="url(#sea2)"/>
+  <g id="waves2" stroke="#E7FBFA" stroke-width="6" fill="none" opacity=".7" stroke-linecap="round"></g>
+  <rect y="1040" width="1080" height="10" fill="#FFE6B0" opacity=".7"/>
+  <path d="M0 1360 Q 270 1320 540 1355 T 1080 1350 L1080 1920 L0 1920 Z" fill="url(#sand2)"/>
+  <path id="foam2" d="M0 1360 Q 270 1320 540 1355 T 1080 1350" stroke="#FFFFFF" stroke-width="14" fill="none" opacity=".8"/>
+  <g fill="#D9AE72" opacity=".6"><circle cx="120" cy="1560" r="6"/><circle cx="420" cy="1720" r="5"/><circle cx="760" cy="1620" r="7"/><circle cx="980" cy="1800" r="5"/><circle cx="300" cy="1860" r="6"/></g>
+  <g id="palmL" transform="translate(110 1420)"></g>
+  <g id="palmR" transform="translate(990 1440) scale(-1 1)"></g>
+</svg>
+<!-- props -->
+<div class="A" id="shack" style="left:640px;top:820px;width:380px;height:560px;transform-origin:190px 560px">
+  <svg width="380" height="560"><rect x="176" y="140" width="28" height="420" fill="#7A4A2E"/><rect x="10" y="30" width="360" height="170" rx="22" fill="#8A5A3C" stroke="#4B2A19" stroke-width="8"/>
+  <text x="190" y="105" text-anchor="middle" font-size="54" font-weight="900" fill="#FFE9A8">BEACH</text><text x="190" y="165" text-anchor="middle" font-size="48" font-weight="800" fill="#FFE9A8">SHACK 🍹</text></svg>
+</div>
+<div class="A" id="hotel" style="left:560px;top:760px;width:470px;height:620px;transform-origin:235px 620px">
+  <svg width="470" height="620"><rect x="40" y="120" width="390" height="500" rx="12" fill="#F5E6D3" stroke="#B9896A" stroke-width="6"/>
+  <g fill="#7CC3C9" stroke="#B9896A" stroke-width="4"><rect x="80" y="260" width="80" height="80" rx="8"/><rect x="195" y="260" width="80" height="80" rx="8"/><rect x="310" y="260" width="80" height="80" rx="8"/><rect x="80" y="380" width="80" height="80" rx="8"/><rect x="310" y="380" width="80" height="80" rx="8"/></g>
+  <rect x="195" y="470" width="80" height="150" rx="8" fill="#8A5A3C"/>
+  <rect x="20" y="20" width="430" height="120" rx="24" fill="#432C40"/><text x="235" y="78" text-anchor="middle" font-size="44" font-weight="900" fill="#F2CF57">HOTEL SEA BREEZE</text><text x="235" y="122" text-anchor="middle" font-size="30" fill="#F2CF57">★ ★ ★</text></svg>
+</div>
+</div>
+
+<!-- ================= S3 chaos: background ================= -->
+<div class="L" id="bg3">
+<svg width="1080" height="1920" class="A" style="left:0;top:0">
+  <defs>
+    <linearGradient id="room3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2C1F33"/><stop offset="1" stop-color="#1A1320"/></linearGradient>
+    <radialGradient id="lamp3" cx=".5" cy=".5" r=".5"><stop stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#room3)"/>
+  <g transform="translate(700 150)"><rect width="300" height="420" rx="16" fill="#1B2440" stroke="#4B3A55" stroke-width="12"/><line x1="150" y1="0" x2="150" y2="420" stroke="#4B3A55" stroke-width="10"/><line x1="0" y1="210" x2="300" y2="210" stroke="#4B3A55" stroke-width="10"/>
+  <g id="rain3" stroke="#8FA6D9" stroke-width="3" opacity=".6"></g>
+  <rect id="bolt3" width="300" height="420" fill="#E8EEFF" opacity="0"/></g>
+  <ellipse cx="540" cy="1520" rx="620" ry="420" fill="url(#lamp3)"/>
+  <rect y="1560" width="1080" height="360" fill="#3B2A2C"/><rect y="1550" width="1080" height="22" fill="#5A4040"/>
+</svg>
+</div>
+
+<!-- ================= APP world background ================= -->
+<div class="L" id="bgA">
+  <div class="A" id="blobA1" style="width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(242,207,87,.45),rgba(242,207,87,0) 70%)"></div>
+  <div class="A" id="blobA2" style="width:800px;height:800px;border-radius:50%;background:radial-gradient(circle,rgba(67,44,64,.14),rgba(67,44,64,0) 70%)"></div>
+  <div class="A" id="storeTint" style="left:0;top:0;width:1080px;height:1920px;background:linear-gradient(180deg,#E9ECF7,#F5F2EA);opacity:0"></div>
+  <div class="A" style="left:0;top:1520px;width:1080px;height:400px;background:linear-gradient(180deg,rgba(236,231,220,0),#ECE7DC 40%)"></div>
+</div>
+
+<!-- ================= S9 end card background ================= -->
+<div class="L" id="bg9" style="background:radial-gradient(circle at 50% 35%,#FFF4CF,#F5F2EA 60%)">
+  <svg id="rays9" width="1600" height="1600" class="A" style="left:-260px;top:-140px;opacity:.35"><g id="rays9g" transform="translate(800 800)"></g></svg>
+  <!-- polaroid photo area -->
+  <div class="A" id="pola" style="left:110px;top:200px;width:860px;height:1000px;transform-origin:430px 500px">
+    <div class="A" style="left:0;top:0;width:860px;height:1000px;background:#FFFEFA;border-radius:14px;box-shadow:0 30px 60px rgba(60,40,20,.3)"></div>
+    <div class="A" style="left:40px;top:40px;width:780px;height:760px;overflow:hidden;border-radius:4px;background:linear-gradient(180deg,#6E9AD6 0%,#F4A98A 45%,#FFD39A 60%,#3F86B0 60.5%,#86CFCB 76%,#F6DDAE 76.5%,#E9C48A 100%)">
+      <div class="A" style="left:300px;top:330px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#FFF1B8 40%,rgba(255,224,138,0) 72%)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= S3 chat phone ================= -->
+<div class="L" id="chatL">
+  <div class="A" id="cphone" style="left:220px;top:110px;width:640px;height:1120px;border-radius:80px;background:#111;box-shadow:0 30px 70px rgba(0,0,0,.6);transform-origin:320px 560px">
+    <div class="A" style="left:16px;top:16px;width:608px;height:1088px;border-radius:66px;overflow:hidden;background:#EFE6DA">
+      <div class="A" style="left:0;top:0;width:608px;height:170px;background:#432C40;color:#fff;z-index:2">
+        <div class="A" style="left:40px;top:80px;width:64px;height:64px;border-radius:50%;background:#F2CF57;font-size:34px;display:flex;align-items:center;justify-content:center">🌴</div>
+        <div class="A" style="left:124px;top:78px;font-size:34px;font-weight:700">Goa Trip</div>
+        <div class="A" style="left:124px;top:122px;font-size:22px;opacity:.75">Momo, Suzu, Priya, Rahul</div>
+        <div class="A" id="unread" style="left:470px;top:84px;padding:8px 16px;border-radius:30px;background:#B4483B;font-size:26px;font-weight:800">0</div>
+      </div>
+      <div class="A" id="chatScroll" style="left:0;top:0;width:608px;height:1088px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP phone ================= -->
+<div class="L" id="appL" style="overflow:visible">
+<div id="phone"><div id="screen"><div id="scr">
+
+  <!-- P0 splash -->
+  <div class="pg" id="p0" style="background:#F2CF57">
+    <img src="assets/app_icon.png" id="p0i" style="position:absolute;left:126px;top:226px;width:100px;height:100px;border-radius:26px">
+    <div class="ap" id="p0t" style="left:0;top:340px;width:352px;text-align:center;font-size:26px;font-weight:800">Pockit.</div>
+  </div>
+
+  <!-- P1 Groups tab -->
+  <div class="pg" id="p1"><div class="sb">9:41</div>
+    <div id="p1c" class="ap" style="left:0;top:0;width:352px;height:900px">
+      <div class="ap" style="left:16px;top:40px;font-size:10px;letter-spacing:1.2px" class="mut"><span class="mut">BETTER, TOGETHER</span></div>
+      <div class="ap" style="left:16px;top:52px;font-size:30px;font-weight:500;letter-spacing:-.5px">Groups</div>
+      <div class="circ" id="p1plus" style="left:292px;top:44px;width:44px;height:44px;font-size:26px;font-weight:300">+</div>
+      <div class="cd p1s" style="top:104px;height:76px;background:#ECE7DC">
+        <div class="ap mut" style="left:18px;top:14px;font-size:12px">You'll get back</div><div class="ap" id="p1get" style="left:18px;top:32px;font-size:26px;color:#3B7A55">₹874</div>
+        <div class="ap mut" style="left:162px;top:14px;font-size:12px">You owe</div><div class="ap" id="p1owe" style="left:162px;top:32px;font-size:26px;color:#B4483B">₹170</div>
+      </div>
+      <div class="cd p1s" style="top:192px;height:50px;background:#F8EBC8">
+        <div class="ap" style="left:16px;top:12px;font-size:20px">⏳</div>
+        <div class="ap" style="left:48px;top:8px;font-size:13px;font-weight:600;color:#A56A10">1 settlement needs attention</div>
+        <div class="ap mut" style="left:48px;top:27px;font-size:10.5px">Confirm repayments so balances stay right.</div>
+      </div>
+      <div class="cd p1s" style="top:254px;height:62px;background:#ECE7DC">
+        <div class="ap" style="left:16px;top:18px;font-size:20px">✦</div>
+        <div class="ap" style="left:48px;top:10px;font-size:13px;font-weight:600">Smart settlement</div>
+        <div class="ap mut" style="left:48px;top:28px;font-size:10.5px;width:260px;line-height:1.3">You can pay Priya ₹15 instead of settling 2 balances separately.</div>
+      </div>
+      <div class="cd p1s" style="top:328px;height:196px;background:#fff">
+        <div class="ap" style="left:16px;top:16px;width:46px;height:46px;border-radius:14px;background:#F2CF57;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#23231D" stroke-width="2.2"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M16 14c2.8.2 5 1.8 5 5"/></svg></div>
+        <div class="ap" style="left:74px;top:18px;font-size:17px">Friends &amp; Udhaar</div>
+        <div class="ap mut" style="left:74px;top:41px;font-size:11px">Small loans. Clear friendships.</div>
+        <div class="ap" style="left:16px;top:80px;font-size:21px">₹874 to collect</div>
+        <div class="ap mut" style="left:16px;top:110px;font-size:12px">4 friends have an open balance</div>
+        <div class="ap" style="left:16px;top:132px;font-size:12px;color:#3B7A55">Rahul owes you ₹520</div>
+        <div class="ap" style="left:16px;top:160px;font-size:13px">View friends</div><div class="ap" style="left:296px;top:155px;font-size:18px">→</div>
+      </div>
+      <div class="cd p1s" style="top:536px;height:150px;background:#fff">
+        <div class="ap" style="left:16px;top:16px;width:46px;height:46px;border-radius:14px;background:#ECE7DC;display:flex;align-items:center;justify-content:center;font-size:20px">⌂</div>
+        <div class="ap" style="left:74px;top:18px;font-size:17px">Shared Spaces</div>
+        <div class="ap mut" style="left:74px;top:41px;font-size:11px">Split the moments, not the fun.</div>
+      </div>
+    </div>
+    <div class="ap" id="nav" style="left:0;top:574px;width:352px;height:58px;background:#fff;display:flex;justify-content:space-around;align-items:flex-start;padding-top:7px;font-size:9.5px">
+      <div style="text-align:center;width:60px"><div style="height:24px;font-size:16px">⌂</div>Home</div>
+      <div style="text-align:center;width:66px"><div style="height:24px;font-size:15px">⇄</div>Transactions</div>
+      <div style="text-align:center;width:60px"><div style="height:24px;width:52px;margin:0 auto;border-radius:12px;background:#F2CF57;display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#23231D" stroke-width="2.4"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M16 14c2.8.2 5 1.8 5 5"/></svg></div><b>Groups</b></div>
+      <div style="text-align:center;width:60px"><div style="height:24px;font-size:15px">▣</div>Money</div>
+      <div style="text-align:center;width:60px"><div style="height:24px;font-size:15px">◯</div>Profile</div>
+    </div>
+  </div>
+
+  <!-- P2 Groups list -->
+  <div class="pg" id="p2"><div class="sb">9:41</div>
+    <div class="circ" style="left:10px;top:34px;width:44px;height:44px;font-size:20px">←</div>
+    <div class="ap" style="left:66px;top:36px;font-size:20px;font-weight:600">Groups</div>
+    <div class="ap mut" style="left:66px;top:62px;font-size:11px">Trips, flats and everyday splits</div>
+    <div class="cd" style="top:96px;height:124px;background:#F9EDC3">
+      <div class="ap" style="left:20px;top:20px;font-size:23px;font-weight:700;letter-spacing:-.4px">Shared plans, sorted.</div>
+      <div class="ap" style="left:20px;top:56px;width:270px;font-size:12px;line-height:1.35">Keep trips, rent and everyday splits in one place.</div>
+      <div class="ap" id="p2cnt" style="left:20px;top:94px;font-size:12px">0 groups</div>
+    </div>
+    <div class="pill" id="p2create" style="left:16px;top:232px;width:154px;height:48px;background:#fff;border:1.5px solid #E6E0D2;justify-content:flex-start;padding-left:8px;font-size:13px;font-weight:500"><span style="width:32px;height:32px;border-radius:50%;background:#F9EDC3;display:inline-flex;align-items:center;justify-content:center;margin-right:10px;color:#A56A10;font-size:20px">+</span>Create group</div>
+    <div class="pill" id="p2join" style="left:182px;top:232px;width:154px;height:48px;background:#fff;border:1.5px solid #E6E0D2;justify-content:flex-start;padding-left:8px;font-size:13px;font-weight:500"><span style="width:32px;height:32px;border-radius:50%;background:#ECE7DC;display:inline-flex;align-items:center;justify-content:center;margin-right:10px;font-size:15px">🔗</span>Join group</div>
+    <div class="ap" style="left:16px;top:298px;font-size:18px">Your groups</div>
+    <div class="ap" id="p2card" style="left:16px;top:332px;width:320px;height:132px;background:#fff;border-radius:26px;border:1.5px solid #E6E0D2;transform-origin:160px 66px">
+      <div class="ap" style="left:16px;top:16px;width:52px;height:52px;border-radius:50%;background:#FBE3C9;font-size:26px;display:flex;align-items:center;justify-content:center">🏖️</div>
+      <div class="ap" style="left:82px;top:18px;font-size:19px;font-weight:600">Goa Trip</div>
+      <div class="ap mut" id="p2mem" style="left:82px;top:44px;font-size:12px">1 member · ₹0 spent</div>
+      <div class="circ" style="left:266px;top:22px;width:38px;height:38px;background:#F9EDC3;color:#A56A10;font-size:18px">›</div>
+      <div class="av" id="av1" style="left:16px;top:88px;background:#F2CF57">M</div>
+      <div class="av" id="av2" style="left:36px;top:88px;background:#F6B8C6">S</div>
+      <div class="av" id="av3" style="left:56px;top:88px;background:#D3C2F5">P</div>
+      <div class="av" id="av4" style="left:76px;top:88px;background:#A9E0CB">R</div>
+      <div class="pill" id="p2wait" style="left:150px;top:86px;width:154px;height:30px;background:#ECE7DC;font-size:11px;color:#6B6A60">Waiting for Rahul…</div>
+    </div>
+    <div class="pill" id="p2link" style="left:56px;top:478px;width:240px;height:40px;background:#23231D;color:#F2CF57;font-size:12px">🔗 pockit.app/join/GOA-4821</div>
+    <!-- create sheet -->
+    <div class="ap" id="sheet" style="left:0;top:250px;width:352px;height:400px;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.12)">
+      <div class="ap" style="left:156px;top:10px;width:40px;height:4px;border-radius:2px;background:#DDD"></div>
+      <div class="ap" style="left:20px;top:30px;font-size:20px;font-weight:700">New group</div>
+      <div class="ap" style="left:20px;top:72px;width:56px;height:56px;border-radius:50%;background:#FBE3C9;font-size:28px;display:flex;align-items:center;justify-content:center">🏖️</div>
+      <div class="ap" style="left:90px;top:72px;width:242px;height:56px;border-radius:16px;border:2px solid #F2CF57;background:#FFFCF0">
+        <div class="ap mut" style="left:14px;top:7px;font-size:10px">Group name</div>
+        <div class="ap" style="left:14px;top:22px;font-size:17px;font-weight:600"><span id="typed"></span><span id="caret" style="color:#C99A1E">|</span></div>
+      </div>
+      <div class="pill" style="left:20px;top:146px;width:70px;height:30px;background:#23231D;color:#fff;font-size:12px">Trip</div>
+      <div class="pill" style="left:98px;top:146px;width:70px;height:30px;background:#ECE7DC;font-size:12px">Flat</div>
+      <div class="pill" style="left:176px;top:146px;width:70px;height:30px;background:#ECE7DC;font-size:12px">Other</div>
+      <div class="pill" id="sheetBtn" style="left:20px;top:200px;width:312px;height:50px;background:#F2CF57;font-size:15px">Create group</div>
+    </div>
+  </div>
+
+  <!-- P3 group detail -->
+  <div class="pg" id="p3"><div class="sb">9:41</div>
+    <div id="p3c" class="ap" style="left:0;top:0;width:352px;height:900px">
+      <div class="circ" style="left:10px;top:30px;width:40px;height:40px;font-size:18px">‹</div>
+      <div class="ap" style="left:62px;top:38px;font-size:18px;font-weight:600">Goa Trip</div>
+      <div class="circ" style="left:254px;top:30px;width:40px;height:40px;font-size:14px">+👤</div>
+      <div class="circ" style="left:302px;top:30px;width:40px;height:40px;font-size:18px">⋮</div>
+      <div class="cd" style="top:80px;height:176px;background:#2A2A24;color:#fff">
+        <div class="ap" style="left:18px;top:18px;width:50px;height:50px;border-radius:50%;background:#FBE3C9;font-size:26px;display:flex;align-items:center;justify-content:center">🏖️</div>
+        <div class="ap" style="left:80px;top:20px;font-size:19px;font-weight:600">Goa Trip ✎</div>
+        <div class="ap" style="left:80px;top:46px;font-size:11px;color:#BDBAB0">4 members</div>
+        <div class="ap" style="left:18px;top:84px;font-size:11px;color:#BDBAB0">Total spent</div>
+        <div class="ap" id="p3tot" style="left:18px;top:98px;font-size:32px;font-weight:600">₹0</div>
+        <div class="av" style="left:18px;top:138px;background:#F2CF57">M</div><div class="av" style="left:38px;top:138px;background:#F6B8C6">S</div><div class="av" style="left:58px;top:138px;background:#D3C2F5">P</div><div class="av" style="left:78px;top:138px;background:#A9E0CB">R</div>
+        <div class="pill" style="left:216px;top:132px;width:88px;height:32px;background:#F2CF57;color:#23231D;font-size:12px">+👤 Invite</div>
+      </div>
+      <div class="cd" id="p3bal" style="top:266px;height:84px;background:#2A2A24;color:#fff;transform-origin:160px 42px">
+        <div class="ap" style="left:18px;top:12px;font-size:11px;color:#BDBAB0">Your balance</div>
+        <div class="ap" id="p3balv" style="left:18px;top:26px;font-size:28px;font-weight:600">₹0</div>
+        <div class="ap" id="p3balt" style="left:18px;top:62px;font-size:11px;color:#BDBAB0">All settled</div>
+        <div class="circ" style="left:256px;top:16px;width:50px;height:50px;background:#F2CF57;font-size:22px">↑</div>
+      </div>
+      <div class="ap" style="left:16px;top:362px;font-size:17px">Expenses</div>
+      <div class="exp" id="e1" style="top:392px"><div class="ic" style="background:#FBE3C9">🏨</div><div class="ti">Hotel</div><div class="pb">Paid by Suzu · 2 Nov</div><div class="am">₹6,000</div><div class="yo">you owe ₹1,500</div></div>
+      <div class="exp" id="e2" style="top:472px"><div class="ic" style="background:#DDEFE5">⛽</div><div class="ti">Petrol</div><div class="pb">Paid by Priya · 2 Nov</div><div class="am">₹1,200</div><div class="yo">you owe ₹300</div></div>
+      <div class="exp" id="e3" style="top:552px"><div class="ic" style="background:#F3E7DA">☕</div><div class="ti">Chai &amp; snacks</div><div class="pb">Paid by Momo · 3 Nov</div><div class="am">₹240</div><div class="yo" style="color:#3B7A55">you lent ₹180</div></div>
+    </div>
+    <div class="circ" id="fab" style="left:282px;top:560px;width:56px;height:56px;background:#F2CF57;font-size:30px;box-shadow:0 6px 14px rgba(0,0,0,.18)">+</div>
+    <!-- add expense form -->
+    <div class="ap" id="form" style="left:0;top:0;width:352px;height:632px;background:#F5F2EA">
+      <div class="sb">9:41</div>
+      <div class="circ" style="left:10px;top:30px;width:40px;height:40px;font-size:16px">✕</div>
+      <div class="ap" style="left:62px;top:38px;font-size:18px;font-weight:600">Add expense</div>
+      <div class="ap" id="famt" style="left:0;top:84px;width:352px;text-align:center;font-size:44px;font-weight:700;letter-spacing:-1px">₹0</div>
+      <div class="ap" style="left:16px;top:146px;width:320px;height:46px;border-radius:14px;background:#fff"><div class="ap mut" style="left:14px;top:6px;font-size:10px">What for?</div><div class="ap" id="ffor" style="left:14px;top:20px;font-size:15px;font-weight:600"></div></div>
+      <div class="ap mut" style="left:16px;top:204px;font-size:11px">Paid by</div>
+      <div class="pill" style="left:16px;top:220px;width:84px;height:28px;background:#23231D;color:#fff;font-size:11px">Suzu ✓</div>
+      <div class="pill" style="left:106px;top:220px;width:150px;height:28px;background:#ECE7DC;font-size:11px">Split: Equally ✓</div>
+      <svg class="ap" id="ringSvg" style="left:96px;top:262px" width="160" height="160" viewBox="0 0 160 160">
+        <circle cx="80" cy="80" r="62" fill="none" stroke="#ECE7DC" stroke-width="22"/>
+        <g id="ring" transform="rotate(-90 80 80)" fill="none" stroke-width="22"></g>
+        <text x="80" y="78" text-anchor="middle" font-size="19" font-weight="700" fill="#23231D" id="ringT">₹1,500</text>
+        <text x="80" y="98" text-anchor="middle" font-size="11" fill="#6B6A60" id="ringS">each</text>
+      </svg>
+      <div id="fav" class="ap" style="left:26px;top:430px;width:300px;height:40px"></div>
+      <div class="ap" id="keys" style="left:12px;top:416px;width:328px;height:210px"></div>
+      <div class="pill" id="fsave" style="left:16px;top:568px;width:320px;height:50px;background:#F2CF57;font-size:15px">Save expense</div>
+    </div>
+  </div>
+
+  <!-- P4 settle -->
+  <div class="pg" id="p4"><div class="sb">9:41</div>
+    <div class="circ" style="left:10px;top:30px;width:40px;height:40px;font-size:18px">‹</div>
+    <div class="ap" style="left:62px;top:38px;font-size:18px;font-weight:600">Goa Trip</div>
+    <div class="cd" style="top:80px;height:76px;background:#2A2A24;color:#fff"><div class="ap" style="left:18px;top:12px;font-size:11px;color:#BDBAB0">Your balance</div><div class="ap" style="left:18px;top:26px;font-size:26px;font-weight:600">₹69</div><div class="ap" style="left:18px;top:56px;font-size:10px;color:#BDBAB0">You owe overall</div><div class="circ" style="left:258px;top:13px;width:50px;height:50px;background:#F2CF57;font-size:22px">↑</div></div>
+    <div class="cd" id="banner" style="top:166px;height:74px;background:#F8EBC8;overflow:hidden">
+      <div class="ap" id="hg" style="left:14px;top:12px;font-size:18px">⏳</div>
+      <div class="ap" id="banT" style="left:42px;top:12px;font-size:14px;font-weight:600">Payment Waiting for Approval</div>
+      <div class="ap mut" id="banS" style="left:14px;top:36px;width:300px;font-size:10.5px;line-height:1.3">Rahul marked ₹81 paid to Priya. Balance settles once they confirm.</div>
+      <div class="pill" id="banBtn" style="left:228px;top:6px;width:80px;height:26px;background:#3B7A55;color:#fff;font-size:11px">Confirm</div>
+    </div>
+    <div id="p4c" class="ap" style="left:0;top:0;width:352px;height:632px">
+      <div class="cd" style="top:250px;height:176px;background:#fff;border:1.5px solid #E6E0D2">
+        <div class="ap" style="left:16px;top:14px;font-size:16px;font-weight:500">Settle up</div>
+        <div class="ap" id="row1" style="left:8px;top:42px;width:304px;height:62px;border-radius:16px">
+          <div class="av" style="left:8px;top:12px;width:36px;height:36px;background:#A9E0CB;font-size:15px">R</div>
+          <div class="ap" style="left:54px;top:10px;font-size:13px">Rahul pays Priya</div><div class="ap" style="left:54px;top:28px;font-size:17px;font-weight:700">₹81</div>
+          <div class="pill" id="r1chip" style="left:196px;top:16px;width:100px;height:30px;background:#23231D;color:#fff;font-size:11px">Mark paid</div>
+        </div>
+        <div class="ap" style="left:8px;top:108px;width:304px;height:62px">
+          <div class="av" style="left:8px;top:12px;width:36px;height:36px;background:#F2CF57;font-size:15px">M</div>
+          <div class="ap" style="left:54px;top:10px;font-size:13px">You pay Suzu</div><div class="ap" style="left:54px;top:28px;font-size:17px;font-weight:700">₹69</div>
+          <div class="pill" style="left:196px;top:16px;width:100px;height:30px;background:#ECE7DC;font-size:11px">Pay now</div>
+        </div>
+      </div>
+      <div class="cd" id="smart" style="top:438px;height:120px;background:#ECE7DC;transform-origin:160px 60px">
+        <div class="ap" id="smartI" style="left:16px;top:14px;font-size:20px">✦</div>
+        <div class="ap" style="left:48px;top:14px;font-size:14px;font-weight:600">Smart settlement</div>
+        <div class="ap mut" style="left:48px;top:34px;width:260px;font-size:10.5px;line-height:1.3">You can pay Priya ₹15 instead of settling 2 balances separately.</div>
+        <div class="pill" id="sm1" style="left:60px;top:76px;width:70px;height:30px;background:#fff;font-size:13px;color:#B4483B">₹69</div>
+        <div class="pill" id="sm2" style="left:190px;top:76px;width:70px;height:30px;background:#fff;font-size:13px;color:#3B7A55">−₹54</div>
+        <div class="pill" id="sm3" style="left:110px;top:74px;width:100px;height:34px;background:#23231D;color:#F2CF57;font-size:15px">₹15 ✓</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- P5 home screen (generic launcher) -->
+  <div class="pg" id="p5" style="background:linear-gradient(160deg,#C9B8E8,#F4C9A8)">
+    <div class="sb" style="color:#fff">9:41</div>
+    <div id="hgrid"></div>
+  </div>
+
+  <!-- P6 store (generic placeholder store) -->
+  <div class="pg" id="p6" style="background:#F7F8FB"><div class="sb">9:41</div>
+    <div class="ap" style="left:14px;top:34px;width:324px;height:46px;border-radius:23px;background:#E9ECF2">
+      <div class="ap" style="left:16px;top:11px;font-size:17px">🔍</div>
+      <div class="ap" style="left:48px;top:12px;font-size:16px;font-weight:500"><span id="stype"></span><span id="scaret" style="color:#4A6CF7">|</span></div>
+    </div>
+    <div class="ap" id="sres" style="left:0;top:92px;width:352px;height:540px;overflow:hidden">
+      <div class="ap" id="slist" style="left:0;top:0;width:352px;height:2000px"></div>
+    </div>
+    <div class="ap" id="kb" style="left:0;top:400px;width:352px;height:232px;background:#D7DAE1"></div>
+  </div>
+
+  <div class="ripple" id="rip"></div>
+  <div class="ap" id="toast" style="left:26px;top:30px;width:300px;height:50px;border-radius:18px;background:#23231D;color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;padding-left:16px;box-shadow:0 8px 20px rgba(0,0,0,.25)"></div>
+</div></div></div>
+</div>
+
+<!-- ================= characters ================= -->
+<div class="L" id="chars" style="overflow:visible">
+  <div class="ch" id="c_momo"></div>
+  <div class="ch" id="c_suzu"></div>
+  <div class="ch" id="c_rahul"></div>
+  <div class="ch" id="c_priya"></div>
+</div>
+
+<!-- ================= foregrounds ================= -->
+<div class="L" id="fg1">
+<svg width="1080" height="1920" class="A" style="left:0;top:0">
+  <defs><linearGradient id="ctr" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#B57447"/><stop offset="1" stop-color="#7E4A2B"/></linearGradient></defs>
+  <rect x="0" y="1400" width="1080" height="520" fill="url(#ctr)"/>
+  <rect x="0" y="1380" width="1080" height="40" rx="8" fill="#D59A63"/>
+  <g stroke="#6A3B21" stroke-width="5" opacity=".45"><line x1="0" y1="1560" x2="1080" y2="1560"/><line x1="0" y1="1720" x2="1080" y2="1720"/><line x1="360" y1="1420" x2="360" y2="1920"/><line x1="720" y1="1420" x2="720" y2="1920"/></g>
+  <g id="cups1">
+    <path d="M440 1300 L520 1300 L508 1384 L452 1384 Z" fill="#C0643B" stroke="#7A3A1E" stroke-width="5"/><ellipse cx="480" cy="1300" rx="40" ry="10" fill="#E9B98A"/>
+    <path d="M580 1300 L660 1300 L648 1384 L592 1384 Z" fill="#C0643B" stroke="#7A3A1E" stroke-width="5"/><ellipse cx="620" cy="1300" rx="40" ry="10" fill="#E9B98A"/>
+  </g>
+  <g id="steam1" fill="#FFFFFF"></g>
+</svg>
+<div class="A" id="gsT" style="left:0;top:520px;width:1080px;height:520px">
+  <svg width="1080" height="520" class="A" style="left:0;top:0"><g id="gsRays" transform="translate(540 260)"></g></svg>
+  <div class="A big" style="left:0;top:150px;width:1080px;font-size:170px;line-height:1">GROUP<br>SPLIT!</div>
+</div>
+</div>
+
+<div class="L" id="fg2" style="overflow:visible">
+  <div class="A" id="scooter" style="left:0;top:0;width:560px;height:360px;transform-origin:280px 330px">
+    <svg width="560" height="360" viewBox="0 0 560 360">
+      <path d="M90 230 C110 150 200 140 250 170 L400 170 C430 120 470 110 500 120 L500 150 C470 150 450 170 440 215 L420 250 L150 260 Z" fill="#B4483B" stroke="#5A1F18" stroke-width="7" stroke-linejoin="round"/>
+      <rect x="230" y="150" width="190" height="34" rx="16" fill="#2A2A24"/>
+      <path d="M480 120 L470 40 M450 40 L500 40" stroke="#2A2A24" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="500" cy="190" r="16" fill="#FFE9A8" stroke="#5A1F18" stroke-width="5"/>
+      <g id="wh1"><circle cx="140" cy="290" r="58" fill="#2A2A24"/><circle cx="140" cy="290" r="24" fill="#BDBAB0"/><rect x="134" y="236" width="12" height="108" fill="#4a4a42"/></g>
+      <g id="wh2"><circle cx="440" cy="290" r="58" fill="#2A2A24"/><circle cx="440" cy="290" r="24" fill="#BDBAB0"/><rect x="434" y="236" width="12" height="108" fill="#4a4a42"/></g>
+    </svg>
+  </div>
+  <div id="rcpts"></div>
+  <div class="A" id="card2" style="left:0;top:0;width:220px;height:140px;border-radius:18px;background:linear-gradient(135deg,#432C40,#6B4566);box-shadow:0 10px 20px rgba(0,0,0,.3)">
+    <div class="A" style="left:22px;top:34px;width:44px;height:34px;border-radius:7px;background:#F2CF57"></div>
+    <div class="A" style="left:22px;top:92px;color:#fff;font-size:20px;letter-spacing:3px;font-weight:600">•••• 4821</div>
+  </div>
+  <div class="A" id="cups2"></div>
+  <div class="A" id="flashF" style="left:40px;top:40px;width:1000px;height:1840px;border:34px solid #fff;border-bottom-width:150px;box-shadow:0 0 0 2000px rgba(0,0,0,.0)"></div>
+  <div class="A" id="flbk" style="left:290px;top:180px;padding:14px 34px;border-radius:40px;background:#23231D;color:#F2CF57;font-size:44px;font-weight:800">1 mahina pehle…</div>
+  <div class="A big" id="hisaab" style="left:0;top:520px;width:1080px;font-size:150px">HISAAB?</div>
+</div>
+
+<div class="L" id="fg3" style="overflow:visible">
+  <div class="A" id="calP" style="left:270px;top:330px;width:540px;height:620px"></div>
+  <div class="A" id="kalB"></div>
+  <div class="A" id="calc" style="left:70px;top:1350px;width:340px;height:520px;transform-origin:170px 520px">
+    <div class="A" style="left:0;top:0;width:340px;height:520px;border-radius:40px;background:#3A3A40;box-shadow:0 20px 40px rgba(0,0,0,.5)"></div>
+    <div class="A" id="calcD" style="left:28px;top:28px;width:284px;height:100px;border-radius:16px;background:#B9C9A4;font:700 48px Consolas,monospace;color:#2A3320;text-align:right;padding:22px 16px 0 0;overflow:hidden;white-space:nowrap">0</div>
+    <div id="calcK" class="A" style="left:28px;top:150px;width:284px;height:350px"></div>
+  </div>
+  <div id="notes"></div>
+  <svg id="stars3" width="300" height="160" class="A" style="left:0;top:0;overflow:visible"><g id="stars3g" fill="#F2CF57" stroke="#23231D" stroke-width="4"></g></svg>
+</div>
+
+<div class="L" id="fg9" style="overflow:visible">
+  <div class="A" id="polaB" style="left:110px;top:200px;width:860px;height:1000px;transform-origin:430px 500px;pointer-events:none">
+    <div class="A" style="left:0;top:800px;width:860px;height:200px;background:#FFFEFA;border-radius:0 0 14px 14px"></div>
+    <div class="A" style="left:0;top:836px;width:860px;text-align:center;font:400 64px 'Ink Free','Segoe Print',cursive;color:#432C40">Goa Trip 🌴 hisaab clear ✓</div>
+  </div>
+  <div class="A" id="cta" style="left:0;top:1080px;width:1080px;height:840px">
+    <div class="A" id="ctaIcon" style="left:330px;top:40px;width:420px;height:140px;display:flex;align-items:center;gap:26px">
+      <img src="assets/app_icon.png" style="width:130px;height:130px;border-radius:34px;box-shadow:0 12px 30px rgba(0,0,0,.18)">
+      <div style="font-size:92px;font-weight:900;letter-spacing:-3px">Pockit.</div>
+    </div>
+    <div class="A" id="ctaH" style="left:0;top:220px;width:1080px;text-align:center;font-size:82px;font-weight:900;letter-spacing:-2px;line-height:1.05">Dosto ka hisaab,<br><span style="color:#432C40;background:linear-gradient(transparent 60%,#F2CF57 60%);padding:0 10px">Pockit pe.</span></div>
+    <div class="A" id="ctaS" style="left:0;top:440px;width:1080px;text-align:center;font-size:44px;font-weight:600;color:#432C40">Download Pockit from Play Store</div>
+    <div class="A" id="badge" style="left:330px;top:520px;width:420px;height:124px;border-radius:24px;background:#111;color:#fff;display:flex;align-items:center;gap:22px;padding-left:40px;border:3px solid #8a8a8a">
+      <svg width="64" height="70" viewBox="0 0 64 70"><path d="M6 4 L58 35 L6 66 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>
+      <div><div style="font-size:22px;letter-spacing:2px">GET IT ON</div><div style="font-size:48px;font-weight:600;line-height:1">Google Play</div></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /cam -->
+
+<!-- ================= fx (not affected by camera) ================= -->
+<div class="L" id="fx">
+  <canvas id="cv" width="1080" height="1920" class="A" style="left:0;top:0"></canvas>
+  <div class="A" id="notif" style="left:60px;top:40px;width:960px;height:150px;border-radius:40px;background:rgba(255,255,255,.96);box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;align-items:center;gap:26px;padding-left:30px">
+    <img src="assets/app_icon.png" style="width:90px;height:90px;border-radius:24px">
+    <div><div style="font-size:26px;color:#6B6A60;font-weight:600">Pockit · now</div><div style="font-size:42px;font-weight:800">Rahul paid you ₹800 💸</div></div>
+  </div>
+  <div class="A" id="flash" style="left:0;top:0;width:1080px;height:1920px;background:#fff"></div>
+  <div class="A" id="wipe" style="left:0;top:0;width:1080px;height:1920px;background:#F5F2EA"></div>
+</div>
+<div id="cap"><div id="capIn"></div></div>
+<div class="L" id="grade" style="pointer-events:none">
+  <div class="A" id="tint" style="left:0;top:0;width:1080px;height:1920px;mix-blend-mode:soft-light"></div>
+  <div class="A" id="leak" style="left:0;top:0;width:1400px;height:1400px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,90,.45),rgba(255,170,90,0) 65%);mix-blend-mode:screen"></div>
+  <canvas id="grain" width="540" height="960" class="A" style="left:0;top:0;width:1080px;height:1920px;mix-blend-mode:overlay;opacity:.16"></canvas>
+  <div class="A" style="left:0;top:0;width:1080px;height:1920px;background:radial-gradient(ellipse 75% 62% at 50% 48%,rgba(0,0,0,0) 60%,rgba(25,12,22,.42) 100%)"></div>
+  <div class="A" id="black" style="left:0;top:0;width:1080px;height:1920px;background:#000"></div>
+</div>
+</div>
+
+<script src="timings.js"></script>
+<script src="scene.js"></script>
+</body></html>

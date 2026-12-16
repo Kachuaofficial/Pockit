@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Pockit kinetic-type ad 1920x1080</title>
+<style>
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#F5F2EA}
+  #stage{position:absolute;inset:0;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;color:#2B2B24;
+    background:radial-gradient(ellipse 70% 65% at 50% 45%,#FDFBF6 0%,#F5F2EA 60%,#E9E2D2 100%)}
+  .text{position:absolute;top:0;bottom:90px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .row{font-size:94px;font-weight:700;line-height:1.18;white-space:nowrap;margin:2px 0}
+  .row.giant{font-size:230px;font-weight:900;line-height:1.0;letter-spacing:-4px;margin:0 0 8px}
+  .tok{display:inline-block;margin:0 .13em;transform-origin:50% 70%}
+  .key{color:#432C40;font-weight:900}
+  .alert{color:#C8372D;font-weight:900}
+  .hl{font-weight:900;padding:0 .12em;border-radius:.16em;background-repeat:no-repeat;
+    background-image:linear-gradient(#F2CF57,#F2CF57);background-position:0 88%}
+  .prop{position:absolute;left:1040px;top:40px;width:820px;height:880px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .card{zoom:1.22;background:#fff;border-radius:34px;box-shadow:0 18px 50px rgba(43,43,36,.13);padding:34px 40px;box-sizing:border-box}
+  .lbl{font-size:30px;color:#6E6A5E;font-weight:600}
+  .big{font-size:72px;font-weight:900}
+  .chip{display:inline-block;padding:10px 24px;border-radius:40px;background:#EEE9DE;font-size:28px;font-weight:700;margin:6px 6px 0 0}
+  .chip.on{background:#F2CF57}
+  .btn{border-radius:24px;padding:20px 0;text-align:center;font-size:32px;font-weight:800}
+  .hero{background:#2B2B24;color:#F5F2EA}
+  .plum{background:#432C40;color:#F7EEF5}
+  #bar{position:absolute;left:80px;right:80px;bottom:56px;height:8px;border-radius:4px;background:#E4DCCB}
+  #fill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#F2CF57}
+  .walker{position:absolute;bottom:60px;width:130px;height:130px}
+  .walker img{width:100%;height:100%}
+  #fx{position:absolute;inset:0;pointer-events:none}
+  #outro{position:absolute;inset:0;pointer-events:none}
+  #hand{position:absolute;left:0;top:0;font-size:120px;line-height:1;font-family:"Segoe UI Emoji";filter:drop-shadow(0 10px 14px rgba(0,0,0,.25));transform-origin:30% 10%}
+  .phone{position:absolute;width:440px;height:900px;border-radius:64px;background:#1E1E1A;box-shadow:0 40px 90px rgba(43,43,36,.35)}
+  .scr{position:absolute;left:18px;top:18px;right:18px;bottom:18px;border-radius:48px;overflow:hidden;background:#F5F2EA;font-family:"Segoe UI",sans-serif;color:#2B2B24}
+  .lay{position:absolute;inset:0}
+  .ico{width:78px;height:78px;border-radius:22px}
+  #world{position:absolute;inset:0;transform-origin:50% 45%}
+  .text,.prop{will-change:transform,opacity,filter}
+</style></head>
+<body><div id="stage">
+  <div id="world"><div class="text" id="textB"></div><div class="prop" id="propB"></div><div class="text" id="text"></div><div class="prop" id="prop"></div></div>
+  <div id="bar"><div id="fill"></div></div>
+  <div class="walker" id="momo"><img src="assets/momo.svg"></div>
+  <div class="walker" id="suzu"><img src="assets/suzu.svg"></div>
+  <div id="outro"></div>
+  <canvas id="fx" width="1920" height="1080"></canvas>
+  <div id="hand">👆</div>
+</div>
+<script src="timings.js"></script>
+<script>
+const W = 1920, H = 1080;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const smooth = x => 1 - Math.pow(1 - clamp(x), 5);   // ease-out quint
+const back = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const $ = id => document.getElementById(id);
+
+// ---- screens: consecutive lines grouped until a line with new=1
+const SCREENS = [];
+LINES.forEach(L => { if (L.new || !SCREENS.length) SCREENS.push([]); SCREENS[SCREENS.length - 1].push(L); });
+SCREENS.forEach((s, i) => { s.start = s[0].start; s.next = i + 1 < SCREENS.length ? SCREENS[i + 1][0].start : DUR + 1; });
+
+// token reveal times: spread across the spoken line by character position
+function tokens(L) {
+  const rows = L.rows.map(r => { const giant = r[0] === "^"; return { giant, toks: (giant ? r.slice(1) : r).split(" ") }; });
+  const all = rows.flatMap(r => r.toks), total = all.reduce((a, w) => a + w.length + 1, 0);
+  let c = 0;
+  rows.forEach(r => r.toks = r.toks.map(w => { const at = L.start + (L.end - L.start) * 0.9 * c / total; c += w.length + 1; return { w, at }; }));
+  return rows;
+}
+LINES.forEach(L => L.parsed = tokens(L));
+
+function tokHTML({ w, at }, t, giant) {
+  let cls = "", txt = w;
+  if ("*!#".includes(w[0])) { cls = { "*": "key", "!": "alert", "#": "hl" }[w[0]]; txt = w.slice(1); }
+  txt = txt.replace(/~/g, "&nbsp;");
+  // smooth rise: fade + slide up + un-blur, no ghost stage and no overshoot
+  const p = smooth((t - (at - 0.06)) / (giant ? 0.5 : 0.38));
+  let st;
+  if (p <= 0) st = "opacity:0" + (cls === "hl" ? ";background-size:0 42%" : "");
+  else {
+    const y = (1 - p) * (giant ? 50 : 30), sc = giant ? 1.12 - 0.12 * p : 1, bl = (1 - p) * 8;
+    st = `opacity:${p};transform:translateY(${y.toFixed(2)}px) scale(${sc.toFixed(4)});filter:blur(${bl.toFixed(2)}px)`;
+    if (cls === "hl") st += `;background-size:${smooth((t - at - 0.1) / 0.45) * 100}% 42%`;
+  }
+  return `<span class="tok ${cls}" style="${st}">${txt}</span>`;
+}
+
+// ---- right-hand cards (all amounts and names are demo data)
+const icon = s => `<img src="assets/app_icon.png" style="${s}">`;
+const PROPS = {
+  coin: (lt, L) => { const k = ease(lt / (L.end - L.start)); return `<div class="card hero" style="width:560px">
+      <div class="lbl" style="color:#C9C3B4">Balance</div>
+      <div class="big" style="font-size:96px;color:${k > .8 ? "#FF8A7A" : "#F5F2EA"}">${inr(48500 - 47260 * k)}</div>
+      <div class="lbl" style="color:#C9C3B4;margin-top:10px">Day ${Math.round(1 + 19 * k)} of the month</div></div>`; },
+  mess: lt => [["Rahul", "owes you " + inr(1200), -4], ["Car EMI", "due kal · " + inr(8450), 3], ["Netflix", "renews · " + inr(649), -2]]
+    .map(([a, b, r], i) => { const k = back((lt - i * 0.9) / 0.4), j = Math.sin(lt * 9 + i) * 3;
+      return `<div class="card" style="width:560px;margin:14px 0;opacity:${clamp(k)};transform:translateX(${(1 - k) * 260}px) rotate(${r + j * clamp(lt - 3)}deg)">
+        <div style="font-size:36px;font-weight:900">${a}</div><div class="lbl" style="font-size:32px">${b}</div></div>`; }).join(""),
+  icon: lt => `<div style="text-align:center;transform:scale(${back(lt / 0.5)})">${icon("width:330px;height:330px;border-radius:72px;box-shadow:0 0 0 " + (20 + 10 * Math.sin(lt * 5)) + "px rgba(242,207,87,.35),0 30px 60px rgba(43,43,36,.2)")}</div>`,
+  add: lt => { const amt = ["", "1", "12", "120"][clamp(Math.floor(lt / 0.35), 0, 3)], saved = lt > 2.3;
+    return `<div class="card" style="width:600px"><div style="font-size:38px;font-weight:900;margin-bottom:18px">Add expense</div>
+      <div class="lbl">Amount</div><div class="big" style="border-bottom:4px solid #F2CF57;padding-bottom:6px">₹ ${amt}<span style="opacity:${Math.floor(lt * 3) % 2}">|</span></div>
+      <div style="margin:22px 0"><span class="chip ${lt > 1.3 ? "on" : ""}">Food</span><span class="chip">Travel</span><span class="chip">Bills</span></div>
+      <div class="btn" style="background:${saved ? "#2E9E5B" : "#F2CF57"};color:${saved ? "#fff" : "#2B2B24"};transform:scale(${lt > 2.1 && lt < 2.3 ? .95 : 1})">${saved ? "Saved ✓" : "Save"}</div></div>`; },
+  scan: lt => { const y = clamp(lt / 1.8), done = lt > 1.9;
+    return `<div class="card" style="width:600px;position:relative;overflow:hidden">
+      <div style="font-size:38px;font-weight:900;margin-bottom:14px">Scan a bill</div>
+      <div style="background:#FBF7EC;border-radius:18px;padding:22px 30px;font-size:28px;line-height:1.7;position:relative;font-family:Consolas,monospace">
+        CHAI POINT<br>Masala chai x2 .... 80<br>Samosa x4 ....... 160<br>Thali x2 ........ 620<br><b>TOTAL ........... 860</b>
+        <div style="position:absolute;left:0;right:0;top:${y * 100}%;height:6px;background:#F2CF57;box-shadow:0 0 24px 8px rgba(242,207,87,.6);opacity:${done ? 0 : 1}"></div></div>
+      <div style="margin-top:20px;opacity:${clamp((lt - 1.9) / .3)}"><span class="chip on">Total ${inr(860)} filled ✓</span><span class="chip">Food</span></div></div>`; },
+  upi: (lt, L) => { const tap = L.end - L.start - 0.7, done = lt > tap + 0.25;
+    return `<div class="card" style="width:600px"><div class="lbl">UPI payment detected</div>
+      <div class="big" style="margin:8px 0">${inr(349)}</div><div style="font-size:34px;font-weight:700">Zomato · <span style="color:#6E6A5E">Food</span></div>
+      <div style="display:flex;gap:18px;margin-top:28px"><div class="btn" style="flex:1;background:#EEE9DE">Dismiss</div>
+      <div class="btn" style="flex:1.4;background:${done ? "#2E9E5B" : "#F2CF57"};color:${done ? "#fff" : "#2B2B24"};transform:scale(${lt > tap && !done ? .94 : 1})">${done ? "Added ✓" : "Approve & add"}</div></div></div>`; },
+  ring: lt => { const k = ease(lt / 1.6) * 0.72, C = 2 * Math.PI * 150;
+    return `<div class="card" style="width:600px;text-align:center"><div style="font-size:38px;font-weight:900">December budget</div>
+      <svg width="380" height="380" viewBox="0 0 380 380" style="margin:10px 0"><circle cx="190" cy="190" r="150" fill="none" stroke="#EEE9DE" stroke-width="34"/>
+      <circle cx="190" cy="190" r="150" fill="none" stroke="#F2CF57" stroke-width="34" stroke-linecap="round" stroke-dasharray="${C * k} ${C}" transform="rotate(-90 190 190)"/>
+      <text x="190" y="205" text-anchor="middle" font-size="72" font-weight="900" fill="#2B2B24">${Math.round(k * 100)}%</text></svg>
+      <div class="lbl">${inr(30000 * k)} of ${inr(30000)} used</div></div>`; },
+  safe: lt => `<div class="card plum" style="width:600px"><div class="lbl" style="color:#D9C6D5">Safe to spend today</div>
+      <div class="big" style="font-size:120px">${inr(410 * ease(lt / 1.2))}</div>
+      <div class="lbl" style="color:#D9C6D5">11 days left · budget on track</div></div>`,
+  group: lt => { const k = ease((lt - 0.8) / 1);
+    return `<div class="card" style="width:600px"><div style="display:flex;align-items:center;gap:16px"><div style="font-size:42px;font-weight:900;flex:1">Goa Trip</div>
+      ${["A", "P", "R", "S"].map((c, i) => `<div style="width:58px;height:58px;border-radius:50%;background:${["#F2CF57", "#F6C9D6", "#CFE3F7", "#D6EFD8"][i]};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:28px;margin-left:-14px;border:4px solid #fff">${c}</div>`).join("")}</div>
+      <div style="background:#FBF7EC;border-radius:18px;padding:20px 24px;margin:22px 0;font-size:32px;font-weight:700">Hotel ${inr(6000)} <span style="color:#6E6A5E">· split 4 ways</span></div>
+      <div class="lbl">You'll get back</div><div class="big" style="color:#2E9E5B">${inr(874 * k)}</div></div>`; },
+  friend: (lt, L) => { const tap = 1.4, sent = lt > tap + 0.2;
+    return `<div class="card" style="width:600px"><div style="display:flex;align-items:center;gap:20px">
+      <div style="width:84px;height:84px;border-radius:50%;background:#CFE3F7;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900">R</div>
+      <div><div style="font-size:40px;font-weight:900">Rahul</div><div class="lbl">owes you</div></div><div class="big" style="margin-left:auto;font-size:60px">${inr(1200)}</div></div>
+      <div class="btn" style="margin-top:28px;background:${sent ? "#2B2B24" : "#F2CF57"};color:${sent ? "#F5F2EA" : "#2B2B24"};transform:scale(${lt > tap && !sent ? .94 : 1})">${sent ? "Reminder sent ✓" : "Send reminder"}</div></div>`; },
+  bills: lt => [["Car EMI", "due in 3 days", 8450], ["Netflix", "renews tomorrow", 649]].map(([a, b, n], i) => { const k = back((lt - i * .5) / .4);
+      return `<div class="card" style="width:600px;margin:16px 0;display:flex;align-items:center;gap:22px;opacity:${clamp(k)};transform:translateX(${(1 - k) * 200}px)">
+      <div style="font-size:54px;transform:rotate(${Math.sin(lt * 18) * 16 * clamp(1.6 - lt)}deg)">🔔</div>
+      <div style="flex:1"><div style="font-size:38px;font-weight:900">${a}</div><div class="lbl" style="color:#B8860B">${b}</div></div><div style="font-size:40px;font-weight:900">${inr(n)}</div></div>`; }).join(""),
+  party: lt => { const j1 = Math.abs(Math.sin(lt * 6)) * 60, j2 = Math.abs(Math.sin(lt * 6 + 1.2)) * 60;
+    return `<div style="display:flex;align-items:flex-end;gap:0;transform:scale(${back(lt / .4)})">
+      <img src="assets/momo.svg" style="width:330px;transform:translateY(${-j1}px) rotate(8deg)"><img src="assets/suzu.svg" style="width:330px;transform:translateY(${-j2}px) rotate(-8deg)"></div>`; },
+  end: lt => `<div style="text-align:center;transform:scale(${back(lt / .5)})">${icon("width:240px;height:240px;border-radius:56px;box-shadow:0 26px 50px rgba(43,43,36,.2)")}
+      <div style="font-size:64px;font-weight:900;margin:22px 0 26px">Pockit</div>
+      <div id="badge" style="display:inline-block;background:#111;color:#fff;border-radius:22px;padding:20px 44px;text-align:left">
+        <div style="font-size:24px;letter-spacing:2px">GET IT ON</div><div style="font-size:48px;font-weight:700">Google Play</div></div>
+      <div style="font-size:70px;margin-top:10px;transform:translateY(${Math.abs(Math.sin(lt * 5)) * 18}px);color:#432C40">⬇</div></div>`,
+};
+
+// ---- confetti (deterministic)
+const fx = $("fx").getContext("2d");
+const CONF = Array.from({ length: 140 }, (_, i) => { const r = n => (Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1; const a = Math.abs;
+  return { x: 1460 + (a(r(1)) - .5) * 500, vx: (a(r(2)) - .5) * 900, vy: -700 - a(r(3)) * 700, c: ["#F2CF57", "#432C40", "#F6C9D6", "#2E9E5B", "#fff"][i % 5], s: 10 + a(r(4)) * 12, rot: a(r(5)) * 6 }; });
+function confetti(lt) {
+  fx.clearRect(0, 0, W, H);
+  if (lt < 0 || lt > 3.5) return;
+  CONF.forEach(p => { const x = p.x + p.vx * lt, y = 560 + p.vy * lt + 900 * lt * lt;
+    fx.save(); fx.translate(x, y); fx.rotate(p.rot + lt * 8); fx.fillStyle = p.c; fx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); fx.restore(); });
+}
+
+const sstep = x => (x = clamp(x), x * x * (3 - 2 * x));
+// screens that open with a full liquid wipe (big story beats)
+const WIPE = { but: "#F2CF57", sol: "#432C40", add: "#F2CF57", budget: "#432C40", free: "#F2CF57", cta1: "#432C40" };
+
+// draw one screen into a text layer + prop layer; out = 0..1 melt-away amount
+function drawScreen(S, t, out, tx, pr) {
+  const propLine = [...S].reverse().find(L => L.prop && t >= L.start - 0.05);
+  const withProp = S.some(L => L.prop);
+  tx.style.left = withProp ? "60px" : "0"; tx.style.right = withProp ? "900px" : "0";
+  const melt = o => `translateY(${(-70 * o).toFixed(2)}px) scale(${(1 - 0.05 * o).toFixed(4)})`;
+  tx.style.transform = melt(out); tx.style.opacity = 1 - out; tx.style.filter = `blur(${(12 * out).toFixed(2)}px)`;
+  tx.innerHTML = S.map(L => L.parsed.map(r => `<div class="row ${r.giant ? "giant" : ""}">${r.toks.map(k => tokHTML(k, t, r.giant)).join("")}</div>`).join("")).join("");
+  tx.querySelectorAll(".row").forEach(r => { const max = withProp ? 940 : 1760; r.style.zoom = r.scrollWidth > max ? max / r.scrollWidth : 1; });
+  if (propLine) {
+    const lt = t - propLine.start, k = smooth(lt / 0.7);
+    pr.innerHTML = PROPS[propLine.prop](lt, propLine);
+    pr.style.opacity = k * (1 - out);
+    pr.style.filter = `blur(${((1 - k) * 10 + 12 * out).toFixed(2)}px)`;
+    pr.style.transform = `translateX(${((1 - k) * 140).toFixed(2)}px) translateY(${(Math.sin(t * 1.4) * 8 - 70 * out).toFixed(2)}px) scale(${(0.94 + 0.06 * k - 0.05 * out).toFixed(4)})`;
+  } else { pr.innerHTML = ""; }
+}
+
+// gooey liquid wipe: a wavy front floods the frame, then drains off the other side
+function liquid(t) {
+  for (const S of SCREENS) {
+    const col = WIPE[S[0].id]; if (!col) continue;
+    const a = sstep((t - (S.start - 0.5)) / 0.48), b = sstep((t - (S.start - 0.02)) / 0.5);
+    if (a <= 0 || b >= 1) continue;
+    const lead = -300 + a * (W + 600), trail = -300 + b * (W + 600);
+    const edge = (x0, y, ph) => x0 + Math.sin(y * 0.006 + t * 7 + ph) * 70 + Math.sin(y * 0.017 - t * 5 + ph) * 28;
+    fx.beginPath();
+    for (let y = -20; y <= H + 20; y += 20) fx.lineTo(edge(lead, y, 0), y);
+    for (let y = H + 20; y >= -20; y -= 20) fx.lineTo(edge(trail, y, 2), y);
+    fx.closePath(); fx.fillStyle = col; fx.fill();
+    // a few drops ahead of the wave
+    for (let i = 0; i < 7; i++) { const y = 120 + i * 140, r = 18 + (i % 3) * 10;
+      fx.beginPath(); fx.arc(edge(lead, y, 0) + 60 + (i % 2) * 40, y, r * Math.sin(Math.PI * a), 0, 7); fx.fill(); }
+  }
+}
+
+function renderAt(t) {
+  let si = 0; SCREENS.forEach((s, i) => { if (t >= s.start - 0.02) si = i; });
+  const S = SCREENS[si], P = SCREENS[si - 1];
+  // overlap: the old screen melts away while the new one is already rising in (no hard switch)
+  const exitAt = (tt, next) => sstep((tt - (next - 0.4)) / 0.65);   // continuous across the switch
+  const nextWipe = WIPE[(SCREENS[si + 1] || [{}])[0].id];
+  drawScreen(S, t, nextWipe ? sstep((t - (S.next - 0.4)) / 0.3) : exitAt(t, S.next), $("text"), $("prop"));
+  if (P && t < S.start + 0.25 && !WIPE[S[0].id]) drawScreen(P, t, exitAt(t, S.start), $("textB"), $("propB"));
+  else { $("textB").innerHTML = ""; $("propB").innerHTML = ""; }
+  // slow continuous camera drift so nothing ever sits perfectly still
+  $("world").style.transform = `scale(${(1.015 + 0.012 * Math.sin(t * 0.35)).toFixed(4)}) translate(${(Math.sin(t * 0.23) * 8).toFixed(2)}px, ${(Math.cos(t * 0.31) * 5).toFixed(2)}px)`;
+  const free = LINES.find(L => L.id === "free"), split = LINES.find(L => L.id === "split");
+  const cl = t - (OUT0 + 9.7);
+  confetti(cl > 0 ? cl % 3.4 : t - free.start - 0.6);
+  liquid(t);
+  // progress bar + walking mascots
+  const prog = clamp(t / OUT0), bx = 80 + (W - 160) * prog, hide = t > free.start - 0.2;
+  $("fill").style.width = (prog * 100) + "%";
+  const step = Math.sin(t * 9);
+  const m = $("momo"); m.style.left = (bx - 60) + "px"; m.style.opacity = hide ? 0 : 1;
+  m.style.transform = `translateY(${-Math.abs(step) * 10}px) rotate(${step * 6}deg)`;
+  const z = $("suzu"), zk = ease((t - split.start) / 0.9);
+  z.style.left = (bx - 60 - 120 * zk - (1 - zk) * 600) + "px"; z.style.opacity = hide ? 0 : clamp(zk * 3);
+  z.style.transform = `translateY(${-Math.abs(Math.sin(t * 9 + 1.5)) * 10}px) rotate(${Math.sin(t * 9 + 1.5) * 6}deg)`;
+  outro(t);
+}
+// ---------------- ending: hand tap -> phone -> store search -> install -> dance (music only) ----------------
+const BEAT = 60 / 104;
+const SCR = { x: 760 + 18, y: 90 + 18 };          // phone screen origin when the phone is centred
+const OT = { tapBadge: 0.85, phoneIn: 1.2, tapStore: 2.15, storeOpen: 2.3, type0: 2.8, type1: 3.6, list: 3.7, scroll0: 3.95, scroll1: 4.6,
+             tapApp: 5.0, page: 5.1, tapInstall: 6.3, inst0: 6.45, inst1: 8.6, open: 8.7, aside: 9.3, dance: 9.7, final: 14.4, fade: 16.0 };
+let badgeXY = null;
+const lerp = (a, b, k) => a + (b - a) * k;
+function handPath(u) {   // [u, x, y] keyframes, hand fingertip position
+  const K = [[0, 1990, 1180], [0.7, badgeXY[0], badgeXY[1]], [1.15, badgeXY[0] + 40, badgeXY[1] + 40], [1.7, 1300, 900],
+    [2.05, SCR.x + 300, SCR.y + 690], [2.4, SCR.x + 330, SCR.y + 760], [4.6, SCR.x + 330, SCR.y + 760],
+    [4.92, SCR.x + 200, SCR.y + 520], [5.35, SCR.x + 260, SCR.y + 640], [6.15, SCR.x + 210, SCR.y + 560], [6.55, SCR.x + 210, SCR.y + 560], [7.0, SCR.x + 260, SCR.y + 660],
+    [8.8, SCR.x + 260, SCR.y + 640], [9.4, 1990, 1180]];
+  let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
+  const k = sstep((u - K[i][0]) / (K[i + 1][0] - K[i][0]));
+  return [lerp(K[i][1], K[i + 1][1], k), lerp(K[i][2], K[i + 1][2], k)];
+}
+const press = (u, at) => (u > at - 0.08 && u < at + 0.1) ? 0.86 : 1;
+const ripple = (u, at, x, y, c = "rgba(242,207,87,.55)") => { const k = (u - at) / 0.5; if (k < 0 || k > 1) return "";
+  return `<div style="position:absolute;left:${x - 70}px;top:${y - 70}px;width:140px;height:140px;border-radius:50%;background:${c};transform:scale(${0.3 + k * 1.4});opacity:${1 - k}"></div>`; };
+const APPS = [["Kharcha Notes", "#9CC9A5"], ["Wallet Lite", "#A9B8E8"], ["Daily Ledger", "#E8B9A9"]];
+
+function phoneScreen(u) {
+  // home screen
+  if (u < OT.storeOpen + 0.3) {
+    const z = sstep((u - OT.storeOpen) / 0.3);
+    const cols = ["#F6C9D6", "#CFE3F7", "#D6EFD8", "#EEE9DE", "#F7D9A8", "#D9CCF0", "#BFE6E3", "#F2CF57", "#E8E2D4", "#F6C9D6", "#CFE3F7", "#D6EFD8"];
+    let g = cols.map((c, i) => `<div class="ico" style="position:absolute;left:${34 + (i % 4) * 92}px;top:${110 + Math.floor(i / 4) * 120}px;background:${c}"></div>`).join("");
+    g += `<div style="position:absolute;left:${34 + 2 * 92}px;top:${110 + 4 * 120 + 50}px;width:78px;text-align:center">
+      <div class="ico" style="background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;transform:scale(${press(u, OT.tapStore)})">
+      <svg width="46" height="46" viewBox="0 0 46 46"><path d="M8 16h30l-3 24H11z" fill="#432C40"/><path d="M16 16a7 7 0 0 1 14 0" stroke="#432C40" stroke-width="4" fill="none"/><path d="M23 22l6 8h-12z" fill="#F2CF57"/></svg></div>
+      <div style="font-size:17px;font-weight:700;margin-top:6px">Store</div></div>`;
+    return `<div class="lay" style="background:linear-gradient(#F5F2EA,#EFE6D2)"><div style="position:absolute;top:26px;left:0;right:0;text-align:center;font-size:20px;font-weight:700">9:41</div>${g}
+      ${ripple(u, OT.tapStore, 34 + 2 * 92 + 39, 110 + 480 + 89)}</div>
+      <div class="lay" style="background:#fff;border-radius:${(1 - z) * 200}px;transform:scale(${z});transform-origin:${34 + 2 * 92 + 39}px ${110 + 480 + 89}px;opacity:${z}"></div>`;
+  }
+  // store: search + results
+  const n = Math.round(clamp((u - OT.type0) / (OT.type1 - OT.type0)) * 6), q = "pockit".slice(0, n);
+  const sc = sstep((u - OT.scroll0) / (OT.scroll1 - OT.scroll0)) * 170;
+  const rows = [...APPS, ["Pockit", null]].map(([name, c], i) => { const k = smooth((u - OT.list - i * 0.12) / 0.4), me = !c, glow = me ? sstep((u - OT.scroll1) / 0.3) : 0;
+    return `<div style="display:flex;align-items:center;gap:18px;padding:18px;margin:12px 0;border-radius:24px;background:${me ? `rgba(242,207,87,${0.25 * glow})` : "#fff"};
+      box-shadow:${me ? `0 0 0 ${4 * glow}px #F2CF57,` : ""}0 4px 14px rgba(0,0,0,.06);opacity:${k};transform:translateY(${(1 - k) * 40}px) scale(${me ? 1 + 0.04 * glow * press(u, OT.tapApp) : 1})">
+      ${me ? `<img src="assets/app_icon.png" class="ico">` : `<div class="ico" style="background:${c}"></div>`}
+      <div><div style="font-size:26px;font-weight:800">${name}</div><div style="font-size:18px;color:#6E6A5E">${me ? "Finance · Expense tracker" : "Finance"}</div></div></div>`; }).join("");
+  const store = `<div class="lay" style="background:#fff">
+    <div style="position:absolute;top:70px;left:24px;right:24px;height:64px;border-radius:32px;background:#F1EEE6;display:flex;align-items:center;padding:0 24px;font-size:26px;font-weight:600">
+      <span style="opacity:.5;margin-right:12px">🔍</span>${q || '<span style="color:#A39E92">Search apps</span>'}<span style="opacity:${n < 6 ? Math.floor(u * 4) % 2 : 0}">|</span></div>
+    <div style="position:absolute;top:160px;left:24px;right:24px;bottom:0;overflow:hidden"><div style="transform:translateY(${-sc + 60}px)">${u > OT.list ? rows : ""}</div></div>
+    ${ripple(u, OT.tapApp, 200, 520)}</div>`;
+  if (u < OT.page) return store;
+  // app page slides in
+  const k = smooth((u - OT.page) / 0.45);
+  const p = clamp((u - OT.inst0) / (OT.inst1 - OT.inst0)), done = u > OT.open;
+  const C = 2 * Math.PI * 70;
+  const btn = done ? `<div class="btn" style="background:#F2CF57;transform:scale(${1 + 0.06 * Math.sin(clamp((u - OT.open) / 0.4) * Math.PI)})">Open</div>`
+    : u > OT.tapInstall ? `<div class="btn" style="background:#EEE9DE;position:relative;overflow:hidden"><div style="position:absolute;left:0;top:0;bottom:0;width:${p * 100}%;background:#F2CF57"></div><span style="position:relative">Installing… ${Math.round(p * 100)}%</span></div>`
+    : `<div class="btn" style="background:#2B2B24;color:#F5F2EA;transform:scale(${press(u, OT.tapInstall)})">Install</div>`;
+  return store + `<div class="lay" style="background:#fff;transform:translateX(${(1 - k) * 100}%)">
+    <div style="position:absolute;top:110px;left:0;right:0;text-align:center">
+      <div style="position:relative;width:180px;height:180px;margin:0 auto">
+        <svg width="180" height="180" viewBox="0 0 180 180" style="position:absolute;left:0;top:0;opacity:${u > OT.tapInstall && !done ? 1 : 0}"><circle cx="90" cy="90" r="70" fill="none" stroke="#EEE9DE" stroke-width="10"/>
+          <circle cx="90" cy="90" r="70" fill="none" stroke="#F2CF57" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C * p} ${C}" transform="rotate(-90 90 90)"/></svg>
+        <img src="assets/app_icon.png" style="position:absolute;left:${u > OT.tapInstall && !done ? 40 : 20}px;top:${u > OT.tapInstall && !done ? 40 : 20}px;width:${u > OT.tapInstall && !done ? 100 : 140}px;border-radius:30px"></div>
+      <div style="font-size:44px;font-weight:900;margin-top:18px">Pockit</div>
+      <div style="font-size:21px;color:#6E6A5E;margin-top:6px">Expense tracker &amp; bill split</div>
+      <div style="margin-top:16px"><span class="chip">Finance</span><span class="chip">Free</span></div>
+      <div style="margin:34px 40px 0">${btn}</div>
+      ${done ? `<div style="font-size:24px;font-weight:800;color:#2E9E5B;margin-top:22px;opacity:${clamp((u - OT.open) / .3)}">Installed ✓</div>` : ""}</div>
+    ${ripple(u, OT.tapInstall, 202, 560)}</div>`;
+}
+
+function outro(t) {
+  const u = t - OUT0, o = $("outro"), hand = $("hand");
+  if (u < -0.5) { o.innerHTML = ""; hand.style.opacity = 0; $("world").style.opacity = 1; $("world").style.filter = "none"; $("bar").style.opacity = 1; return; }
+  if (!badgeXY) { const b = document.getElementById("badge"); if (b) { const r = b.getBoundingClientRect(); badgeXY = [r.left + r.width * 0.55, r.top + r.height * 0.6]; } }
+  if (!badgeXY) badgeXY = [1450, 610];
+  const bd = document.getElementById("badge"); if (bd) bd.style.transform = `scale(${press(u, OT.tapBadge)})`;
+  // main end card melts away as the phone rises
+  const gone = sstep((u - 1.05) / 0.6);
+  $("world").style.opacity = 1 - gone; $("bar").style.opacity = 1 - gone;
+  $("world").style.filter = `blur(${(gone * 14).toFixed(2)}px)`;
+  if (u < 0) { o.innerHTML = ""; hand.style.opacity = 0; return; }
+  // phone
+  const rise = back(clamp((u - OT.phoneIn) / 0.85)), aside = sstep((u - OT.aside) / 0.6), fin = sstep((u - OT.final) / 0.6);
+  const px = lerp(760, 300, aside), py = lerp(1150, 90, rise) + aside * 40, ps = lerp(1, 0.82, aside);
+  let html = u > OT.phoneIn ? `<div class="phone" style="left:${px}px;top:${py}px;transform:scale(${ps}) rotate(${(1 - clamp((u - OT.phoneIn) / 0.85)) * 8 - aside * 4}deg);opacity:${1 - fin}">
+      <div class="scr">${phoneScreen(u)}</div><div style="position:absolute;top:30px;left:50%;width:110px;height:30px;margin-left:-55px;border-radius:15px;background:#1E1E1A"></div></div>` : "";
+  // dance: Momo + Suzu on the beat, music only
+  if (u > OT.dance - 0.2) {
+    const d = smooth((u - OT.dance) / 0.6) * (1 - fin), ph = t / BEAT, beat = Math.floor(ph), f = ph - beat;
+    const hop = Math.sin(f * Math.PI), move = Math.floor(beat / 4) % 3;
+    const pose = (side) => { const sw = Math.sin(ph * Math.PI) * side;
+      if (move === 0) return `translateY(${-hop * 90}px) rotate(${sw * 10}deg) scale(${1 + hop * 0.06},${1 - hop * 0.04 + (f > .9 ? -0.08 : 0)})`;
+      if (move === 1) return `translateX(${sw * 60}px) translateY(${-hop * 40}px) rotate(${sw * 16}deg)`;
+      return `translateY(${-hop * 70}px) rotate(${(beat % 4 === 3 ? f * 360 : 0) * side}deg)`; };
+    html += `<div style="position:absolute;left:880px;top:330px;width:900px;text-align:center;opacity:${d}">
+      <div style="font-size:66px;font-weight:900;color:#432C40;transform:translateY(${(1 - d) * 30}px)">Link in <span class="hl" style="background-size:100% 42%">description</span> &amp; <span class="hl" style="background-size:100% 42%">bio</span> 👇</div>
+      <div style="display:flex;justify-content:center;gap:40px;margin-top:40px">
+        <img src="assets/momo.svg" style="width:300px;transform:${pose(1)}"><img src="assets/suzu.svg" style="width:300px;transform:${pose(-1)}"></div></div>`;
+  }
+  // final logo card
+  if (u > OT.final) {
+    const k = smooth((u - OT.final - 0.2) / 0.7), end = sstep((u - OT.fade) / 0.5);
+    html += `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:${k * (1 - end)};transform:scale(${0.96 + 0.04 * k})">
+      <img src="assets/app_icon.png" style="width:220px;border-radius:52px;box-shadow:0 26px 50px rgba(43,43,36,.2)">
+      <div style="font-size:96px;font-weight:900;color:#432C40;margin-top:26px">Download Pockit</div>
+      <div style="font-size:48px;font-weight:700;margin-top:6px">Link in description &amp; bio</div></div>`;
+  }
+  o.innerHTML = html;
+  // hand
+  if (u < 9.4) { const [x, y] = handPath(u); const taps = [OT.tapBadge, OT.tapStore, OT.tapApp, OT.tapInstall];
+    const pr = Math.min(...taps.map(a => press(u, a)));
+    hand.style.opacity = clamp(u / 0.2) * (1 - clamp((u - 9.1) / 0.3));
+    hand.style.transform = `translate(${x - 110}px, ${y - 50}px) scale(${pr}) rotate(-12deg)`;
+    if (u < 1.2) o.innerHTML += ripple(u, OT.tapBadge, badgeXY[0], badgeXY[1]);
+  } else hand.style.opacity = 0;
+  if (fin > 0) { /* fade the canvas confetti too */ }
+}
+
+window.__ready = Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => i.onload = i.onerror = r)))
+  .then(() => document.fonts.ready).then(() => true);
+const q = new URLSearchParams(location.search);
+if (q.has("play")) { const t0 = performance.now(); (function f() { renderAt((performance.now() - t0) / 1000 % DUR); requestAnimationFrame(f); })(); }
+else renderAt(+(q.get("t") || 1));
+</script></body></html>
